@@ -464,6 +464,15 @@ dotnet build -t:Run -f net8.0-android src/VideoRender.Client   # Android
 артефакт сборки. MAUI-клиент не собирается в CI (требует платформенных SDK),
 проверяется только API.
 
+> **Примечание:** если ворклоут ещё не включён, его файл лежит в `.github/ci-workflow.yml` —
+> перенесите в `.github/workflows/` (GitHub не позволяет токену без скоупа `workflow`
+> писать в эту папку):
+>
+> ```bash
+> mv .github/ci-workflow.yml .github/workflows/dotnet-ci.yml
+> git add .github/workflows/dotnet-ci.yml && git commit -m "ci: enable workflow" && git push
+> ```
+
 ---
 
 ## Лицензия
