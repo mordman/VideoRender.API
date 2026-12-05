@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+             xmlns:viewModels="clr-namespace:VideoRender.Client.ViewModels"
+             x:Class="VideoRender.Client.Pages.MainPage"
+             x:DataType="viewModels:MainViewModel"
+             Title="VideoRender Client"
+             BackgroundColor="{AppThemeBinding Light={StaticResource LightBackground}, Dark={StaticResource DarkBackground}}">
+
+    <Grid RowDefinitions="Auto,*,Auto" Padding="14" RowSpacing="10">
+
+        <!-- ===== Шапка: подключение ===== -->
+        <VerticalStackLayout Grid.Row="0" Spacing="8">
+            <Border Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                    StrokeThickness="1" Padding="10"
+                    StrokeShape="RoundRectangle 12">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <Entry Grid.Column="0"
+                           Text="{Binding BaseUrl}"
+                           Placeholder="Base URL API (http://localhost:5000)"
+                           Keyboard="Url"
+                           IsReadOnly="{Binding IsConnected}"
+                           ClearButtonVisibility="WhileEditing" />
+                    <HorizontalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="6">
+                        <Ellipse WidthRequest="12" HeightRequest="12"
+                                 Fill="{Binding IsConnected, Converter={StaticResource BoolToBrushConverter}, ConverterParameter=#34C759|#FF3B30}" />
+                        <Label Text="{Binding ConnectionStatus}"
+                               FontAttributes="Bold"
+                               VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Button Grid.Column="2"
+                            Text="{Binding IsConnected, Converter={StaticResource BoolToStringConverter}, ConverterParameter='Отключиться|Подключиться'}"
+                            Command="{Binding ConnectCommand}" />
+                </Grid>
+            </Border>
+        </VerticalStackLayout>
+
+        <!-- ===== Основная часть ===== -->
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="12" Padding="0,2">
+
+                <!-- Шаблон -->
+                <Border Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                        StrokeThickness="1" Padding="12" StrokeShape="RoundRectangle 12">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Шаблон" FontAttributes="Bold" FontSize="15" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <Picker Grid.Column="0"
+                                    Title="Выберите шаблон"
+                                    ItemsSource="{Binding Templates}"
+                                    ItemDisplayBinding="{Binding Title}"
+                                    SelectedItem="{Binding SelectedTemplate}" />
+                            <Button Grid.Column="1" Text="⟳"
+                                    Command="{Binding LoadTemplatesCommand}"
+                                    ToolTipProperties.Text="Обновить список шаблонов" />
+                        </Grid>
+                        <Label Text="{Binding SelectedTemplate.Description}"
+                               FontSize="13" Opacity="0.75" LineBreakMode="WordWrap" />
+
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Label Text="Длительность:" VerticalOptions="Center" />
+                            <Slider Grid.Column="1" Minimum="5" Maximum="30"
+                                    Value="{Binding DurationValue}"
+                                    MinimumTrackColor="#512BD4" />
+                            <Label Grid.Column="2" Text="{Binding DurationLabel}" VerticalOptions="Center" FontAttributes="Bold" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <Label Text="Аудиодорожка:" VerticalOptions="Center" />
+                            <Picker Grid.Column="1"
+                                    Title="Звук"
+                                    ItemsSource="{Binding AudioTracks}"
+                                    SelectedItem="{Binding SelectedAudioTrack}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- JSON + режим + webhook -->
+                <Border Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                        StrokeThickness="1" Padding="12" StrokeShape="RoundRectangle 12">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="JSON-данные шаблона" FontAttributes="Bold" FontSize="15" />
+                        <Editor Text="{Binding DataJson}"
+                                FontFamily="Mono"
+                                FontSize="13"
+                                AutoSize="TextChanges"
+                                HeightRequest="200"
+                                Keyboard="Plain" />
+
+                        <HorizontalStackLayout Spacing="16">
+                            <Label Text="Режим:" VerticalOptions="Center" FontAttributes="Bold" />
+                            <RadioButton Content="Синхронный"
+                                         IsChecked="{Binding IsAsyncMode, Converter={StaticResource InvertedBoolConverter}, ConverterParameter='false'}"
+                                         GroupName="mode" />
+                            <RadioButton Content="Асинхронный (SignalR)"
+                                         IsChecked="{Binding IsAsyncMode}"
+                                         GroupName="mode" />
+                        </HorizontalStackLayout>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Entry Grid.Column="0"
+                                   Text="{Binding WebhookUrl}"
+                                   Placeholder="Webhook URL (опционально)"
+                                   Keyboard="Url" />
+                            <Entry Grid.Column="1"
+                                   Text="{Binding WebhookSecret}"
+                                   Placeholder="Webhook Secret"
+                                   IsPassword="True" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Прогресс -->
+                <Border Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                        StrokeThickness="1" Padding="12" StrokeShape="RoundRectangle 12">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <Label Text="{Binding StatusText}" FontSize="14" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                            <Label Grid.Column="1" Text="{Binding CurrentJobId}" FontSize="11" Opacity="0.6" VerticalOptions="Center" />
+                        </Grid>
+                        <ProgressBar Progress="{Binding ProgressPercent, Converter={StaticResource ProgressConverter}}"
+                                     ProgressColor="#512BD4" HeightRequest="14" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Видео-плеер -->
+                <Border Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                        StrokeThickness="1" Padding="8" StrokeShape="RoundRectangle 12">
+                    <VerticalStackLayout Spacing="8">
+                        <toolkit:MediaElement x:Name="VideoPlayer"
+                                              Source="{Binding ResultVideoUrl}"
+                                              ShouldShowPlaybackControls="True"
+                                              AspectMode="AspectFit"
+                                              HeightRequest="260"
+                                              BackgroundColor="Black" />
+                        <HorizontalStackLayout Spacing="10">
+                            <Button Text="▶ Открыть в браузере"
+                                    Command="{Binding OpenInBrowserCommand}"
+                                    IsEnabled="{Binding ResultVideoUrl, Converter={StaticResource IsNotNullConverter}}" />
+                            <Button Text="⧉ Копировать ссылку"
+                                    Command="{Binding CopyUrlCommand}"
+                                    IsEnabled="{Binding ResultVideoUrl, Converter={StaticResource IsNotNullConverter}}" />
+                        </HorizontalStackLayout>
+                        <Label Text="{Binding ResultInfo}" FontSize="13" Opacity="0.75" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Журнал -->
+                <Border Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                        StrokeThickness="1" Padding="12" StrokeShape="RoundRectangle 12">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Журнал сгенерированных роликов" FontAttributes="Bold" FontSize="15" />
+                        <CollectionView ItemsSource="{Binding VideoLog}"
+                                        SelectionMode="Single"
+                                        SelectedItem="{Binding SelectedLogEntry}"
+                                        HeightRequest="160">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="models:VideoLogEntry"
+                                              xmlns:models="clr-namespace:VideoRender.Client.Models">
+                                    <Grid Padding="8,6" ColumnDefinitions="*,Auto">
+                                        <Label Grid.Column="0" Text="{Binding Display}" FontSize="13" LineBreakMode="TailTruncation" />
+                                        <Label Grid.Column="1" Text="видео ▸" TextColor="#512BD4" FontSize="12" />
+                                    </Grid>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                            <CollectionView.EmptyView>
+                                <Label Text="Пока нет сгенерированных видео"
+                                       FontSize="13" Opacity="0.6" HorizontalOptions="Center" Padding="10" />
+                            </CollectionView.EmptyView>
+                        </CollectionView>
+                    </VerticalStackLayout>
+                </Border>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- ===== Кнопка запуска ===== -->
+        <Border Grid.Row="2"
+                Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                StrokeThickness="1" Padding="10" StrokeShape="RoundRectangle 12"
+                IsVisible="{Binding IsBusy}">
+            <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" Color="#512BD4" />
+                <Label Text="{Binding BusyText}" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+        </Border>
+
+        <Button Grid.Row="2"
+                Text="🎬 Сгенерировать видео"
+                Command="{Binding RenderCommand}"
+                FontAttributes="Bold"
+                FontSize="17"
+                BackgroundColor="#512BD4"
+                TextColor="White"
+                CornerRadius="14"
+                HeightRequest="52" />
+
+    </Grid>
+</ContentPage>

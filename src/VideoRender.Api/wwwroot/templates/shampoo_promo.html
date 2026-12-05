@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<!-- template-meta: title=Промо шампуня; description=Split-screen презентация косметического продукта: пузырьки, выезд карточки, анимированные бейджи преимуществ и оффер со скидкой; complexity=medium; defaultDuration=12; minDuration=6; maxDuration=30 -->
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Shampoo Promo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800;900&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1280px; height: 720px; overflow: hidden; }
+    body {
+        font-family: 'Montserrat', 'Segoe UI', sans-serif;
+        background: linear-gradient(115deg, #e8f6ff 0%, #d6ecff 40%, #cfe7f8 100%);
+        position: relative;
+    }
+    .split {
+        position: absolute; inset: 0;
+        display: grid; grid-template-columns: 55% 45%;
+    }
+    .panel-left {
+        background: linear-gradient(150deg, #0e5a8a 0%, #1076b0 55%, #1b94cf 100%);
+        position: relative; overflow: hidden;
+        transform: translateX(0);
+    }
+    .panel-right { position: relative; overflow: hidden; }
+    .bubbles { position: absolute; inset: 0; pointer-events: none; }
+    .bubble {
+        position: absolute; border-radius: 50%;
+        background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.9), rgba(255,255,255,.18) 55%, rgba(255,255,255,.05) 100%);
+        border: 1px solid rgba(255,255,255,.5);
+        animation: floatUp linear infinite;
+    }
+    @keyframes floatUp {
+        0% { transform: translateY(40px) translateX(0) scale(.7); opacity: 0; }
+        12% { opacity: .9; }
+        100% { transform: translateY(-760px) translateX(28px) scale(1.15); opacity: 0; }
+    }
+    .glare {
+        position: absolute; width: 240px; height: 900px;
+        background: linear-gradient(100deg, transparent, rgba(255,255,255,.32), transparent);
+        transform: rotate(18deg);
+        animation: glareMove 5s ease-in-out infinite;
+        top: -100px;
+    }
+    @keyframes glareMove { 0%,100% { left: -260px; } 50% { left: 1300px; } }
+
+    /* Карточка продукта */
+    .product-card {
+        position: absolute; left: 105px; top: 150px; width: 420px; height: 470px;
+        background: rgba(255,255,255,.94);
+        border-radius: 28px;
+        box-shadow: 0 30px 70px rgba(8, 60, 100, .4);
+        display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+        padding: 30px;
+        opacity: 0; transform: translateX(-70px) rotate(-4deg);
+        animation: cardIn .9s cubic-bezier(.18,.85,.3,1.08) .5s forwards;
+    }
+    @keyframes cardIn { to { opacity: 1; transform: translateX(0) rotate(0); } }
+    .product-img {
+        width: 330px; height: 330px; object-fit: contain;
+        filter: drop-shadow(0 18px 26px rgba(10, 60, 100, .35));
+        animation: productFloat 3.4s ease-in-out 1.6s infinite;
+    }
+    @keyframes productFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-13px); } }
+    /* CSS-мокап флакона (когда картинка не задана) */
+    .bottle {
+        width: 150px; height: 320px; display: none;
+        position: relative;
+        animation: productFloat 3.4s ease-in-out 1.6s infinite;
+    }
+    .bottle .neck {
+        position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+        width: 44px; height: 38px; border-radius: 8px 8px 4px 4px;
+        background: linear-gradient(180deg, #26343f, #4a6070);
+    }
+    .bottle .body {
+        position: absolute; bottom: 0; width: 150px; height: 280px; border-radius: 26px 26px 34px 34px;
+        background: linear-gradient(160deg, #ffffff 0%, #dff1ff 45%, #9fd3f0 100%);
+        box-shadow: inset -16px 0 26px rgba(60, 120, 170, .25), 0 16px 30px rgba(10,60,100,.3);
+        overflow: hidden;
+    }
+    .bottle .label {
+        position: absolute; top: 74px; left: 14px; right: 14px; height: 128px;
+        background: #0e5a8a; border-radius: 10px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    }
+    .bottle .label .brand { color: #aee3ff; font-size: 15px; letter-spacing: 4px; text-transform: uppercase; }
+    .bottle .label .name { color: #fff; font-weight: 800; font-size: 22px; text-align: center; line-height: 1.2; }
+    .bottle .label .vol { color: #cfeaff; font-size: 13px; }
+    .bottle .shine {
+        position: absolute; top: 12px; left: 18px; width: 30px; height: 240px; border-radius: 20px;
+        background: rgba(255,255,255,.55); filter: blur(3px); transform: rotate(8deg);
+    }
+    .card-caption { font-weight: 800; color: #0e5a8a; font-size: 26px; padding-bottom: 6px; text-align: center; }
+
+    /* Текстовая часть */
+    .panel-right { padding: 84px 70px 60px 56px; display: flex; flex-direction: column; }
+    .kicker {
+        color: #1288c9; font-weight: 800; letter-spacing: 5px; font-size: 19px; text-transform: uppercase;
+        opacity: 0; animation: fadeUp .8s ease-out .3s forwards;
+    }
+    h1.headline {
+        margin-top: 18px; font-size: 61px; font-weight: 900; color: #0c3d5e; line-height: 1.08;
+        opacity: 0; animation: fadeUp .8s ease-out .55s forwards;
+    }
+    .subhead {
+        margin-top: 18px; font-size: 23px; color: #37607d; line-height: 1.5; max-width: 440px;
+        opacity: 0; animation: fadeUp .8s ease-out .85s forwards;
+    }
+    .benefits { margin-top: 30px; display: flex; flex-direction: column; gap: 15px; }
+    .badge {
+        display: flex; align-items: center; gap: 14px;
+        background: #fff; border-radius: 16px; padding: 13px 20px;
+        box-shadow: 0 8px 22px rgba(14, 90, 138, .14);
+        border-left: 5px solid #16a0e0;
+        opacity: 0; transform: translateX(46px);
+        animation: badgeIn .7s cubic-bezier(.2,.8,.3,1.05) forwards;
+    }
+    .badge:nth-child(1) { animation-delay: 1.25s; }
+    .badge:nth-child(2) { animation-delay: 1.55s; }
+    .badge:nth-child(3) { animation-delay: 1.85s; }
+    @keyframes badgeIn { to { opacity: 1; transform: translateX(0); } }
+    .badge .ico { font-size: 27px; }
+    .badge .txt { font-size: 20px; font-weight: 600; color: #0c3d5e; }
+    .offer {
+        margin-top: 32px; align-self: flex-start;
+        background: linear-gradient(95deg, #ff7a59, #ff4d6d);
+        color: #fff; border-radius: 999px;
+        padding: 17px 34px; font-size: 25px; font-weight: 800;
+        box-shadow: 0 14px 30px rgba(255, 77, 109, .4);
+        opacity: 0; transform: scale(.6);
+        animation: offerPop .65s cubic-bezier(.2,1.4,.35,1) 2.25s forwards;
+    }
+    @keyframes offerPop { to { opacity: 1; transform: scale(1); } }
+    .italic-note {
+        margin-top: 20px; font-family: 'Cormorant Garamond', serif; font-style: italic;
+        font-size: 22px; color: #5b83a0;
+        opacity: 0; animation: fadeUp .9s ease-out 2.6s forwards;
+    }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+    <div class="split">
+        <div class="panel-left">
+            <div class="bubbles" id="bubblesLeft"></div>
+            <div class="glare"></div>
+            <div class="product-card">
+                <img class="product-img" id="productImg" alt="">
+                <div class="bottle" id="bottle">
+                    <div class="neck"></div>
+                    <div class="body">
+                        <div class="shine"></div>
+                        <div class="label">
+                            <div class="brand" id="brandLine">AQUA</div>
+                            <div class="name" id="productName2">ГидраБаланс</div>
+                            <div class="vol">300 ml</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-caption" id="productCaption">ГидраБаланс — 300 мл</div>
+            </div>
+        </div>
+        <div class="panel-right">
+            <div class="kicker" id="kicker">Новинка сезона</div>
+            <h1 class="headline" id="headline">Волосы, которые<br>сияют здоровьем</h1>
+            <div class="subhead" id="subhead">Профессиональный уход с гиалуроновой кислотой и маслом жожоба — для мягкости и блеска каждый день.</div>
+            <div class="benefits" id="benefits">
+                <div class="badge"><span class="ico">💧</span><span class="txt">Увлажнение на 96% сильнее</span></div>
+                <div class="badge"><span class="ico">🌿</span><span class="txt">98% натуральных компонентов</span></div>
+                <div class="badge"><span class="ico">✨</span><span class="txt">Блеск с первого применения</span></div>
+            </div>
+            <div class="offer" id="offer">−25% по промокоду SHINE</div>
+            <div class="italic-note" id="note">Доставка завтра — бесплатно от 2000 ₽</div>
+        </div>
+    </div>
+
+<script>
+    // ===== Единый контракт шаблона =====
+    // data: { kicker, headline, subhead, productImageUrl, productName, productCaption,
+    //         benefits: [{icon, text}], offer, note, bubbleCount }
+    window.initTemplate = function (data) {
+        data = data || {};
+        try {
+            if (data.kicker) document.getElementById('kicker').textContent = data.kicker;
+            if (data.headline) document.getElementById('headline').innerHTML = String(data.headline).replace(/\n/g, '<br>');
+            if (data.subhead) document.getElementById('subhead').textContent = data.subhead;
+
+            var img = document.getElementById('productImg');
+            var bottle = document.getElementById('bottle');
+            if (data.productImageUrl) {
+                img.src = data.productImageUrl;
+                img.style.display = 'block';
+                bottle.style.display = 'none';
+            } else {
+                img.style.display = 'none';
+                bottle.style.display = 'block';
+            }
+
+            if (data.productName) {
+                document.getElementById('productName2').textContent = data.productName;
+                if (!data.productCaption) document.getElementById('productCaption').textContent = data.productName + ' — 300 мл';
+            }
+            if (data.productCaption) document.getElementById('productCaption').textContent = data.productCaption;
+
+            if (Array.isArray(data.benefits) && data.benefits.length) {
+                var host = document.getElementById('benefits');
+                host.innerHTML = '';
+                data.benefits.forEach(function (b) {
+                    var el = document.createElement('div');
+                    el.className = 'badge';
+                    el.innerHTML = '<span class="ico">' + (b.icon || '✓') + '</span><span class="txt"></span>';
+                    el.querySelector('.txt').textContent = b.text || '';
+                    host.appendChild(el);
+                });
+            }
+            if (data.offer) document.getElementById('offer').textContent = data.offer;
+            if (data.note) document.getElementById('note').textContent = data.note;
+        } catch (e) { /* дефолтный контент остаётся */ }
+        initBubbles(Number(data.bubbleCount) || 26);
+    };
+
+    function initBubbles(count) {
+        var host = document.getElementById('bubblesLeft');
+        for (var i = 0; i < count; i++) {
+            var b = document.createElement('div');
+            b.className = 'bubble';
+            var size = 10 + Math.random() * 46;
+            b.style.width = size + 'px';
+            b.style.height = size + 'px';
+            b.style.left = (Math.random() * 700) + 'px';
+            b.style.bottom = (Math.random() * 200 - 240) + 'px';
+            b.style.animationDuration = (5 + Math.random() * 7) + 's';
+            b.style.animationDelay = (Math.random() * 6) + 's';
+            host.appendChild(b);
+        }
+    }
+
+    window.initTemplate(window.__renderData || {});
+</script>
+</body>
+</html>

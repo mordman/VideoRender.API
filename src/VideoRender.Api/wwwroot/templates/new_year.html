@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<!-- template-meta: title=Новогоднее поздравление; description=Поздравление с Новым годом: ночной градиент, снег, мерцающие звёзды, анимированный заголовок и подпись; complexity=simple; defaultDuration=10; minDuration=5; maxDuration=30 -->
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>С Новым годом!</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1280px; height: 720px; overflow: hidden; }
+    body {
+        font-family: 'Montserrat', 'Segoe UI', sans-serif;
+        background: linear-gradient(160deg, #0b1030 0%, #1a2159 45%, #2d1b4e 80%, #4a1942 100%);
+        position: relative;
+    }
+    canvas#snow { position: absolute; inset: 0; width: 1280px; height: 720px; }
+    .stars { position: absolute; inset: 0; }
+    .star {
+        position: absolute; border-radius: 50%;
+        background: #fff;
+        animation: twinkle 2.4s ease-in-out infinite;
+    }
+    @keyframes twinkle {
+        0%, 100% { opacity: 0.15; transform: scale(0.8); }
+        50% { opacity: 0.95; transform: scale(1.25); }
+    }
+    .glow-moon {
+        position: absolute; top: 70px; right: 110px; width: 130px; height: 130px; border-radius: 50%;
+        background: radial-gradient(circle at 35% 35%, #fffbe8 0%, #f4e9c8 55%, #d9c99a 100%);
+        box-shadow: 0 0 60px 18px rgba(255, 246, 214, 0.25), 0 0 140px 60px rgba(255, 246, 214, 0.12);
+        animation: moonPulse 6s ease-in-out infinite;
+    }
+    @keyframes moonPulse {
+        0%, 100% { box-shadow: 0 0 60px 18px rgba(255,246,214,.25), 0 0 140px 60px rgba(255,246,214,.12); }
+        50% { box-shadow: 0 0 80px 28px rgba(255,246,214,.35), 0 0 170px 80px rgba(255,246,214,.18); }
+    }
+    .content {
+        position: relative; z-index: 5;
+        width: 100%; height: 100%;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center; padding: 0 100px;
+    }
+    .title {
+        font-family: 'Playfair Display', 'Georgia', serif;
+        font-size: 92px; font-weight: 900; color: #fff;
+        text-shadow: 0 0 30px rgba(120, 180, 255, .65), 0 6px 24px rgba(0,0,0,.55);
+        opacity: 0; transform: translateY(46px) scale(.92);
+        animation: riseIn 1.2s cubic-bezier(.16,.84,.32,1.1) .35s forwards;
+    }
+    .year {
+        display: inline-block;
+        background: linear-gradient(90deg, #ffd86b, #ff9d5c, #ffd86b);
+        background-size: 200% 100%;
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+        animation: riseIn 1.2s cubic-bezier(.16,.84,.32,1.1) .7s forwards, shimmer 3.2s linear 2s infinite;
+        opacity: 0; transform: translateY(46px) scale(.92);
+    }
+    @keyframes shimmer { 0% { background-position: 0% 0; } 100% { background-position: 200% 0; } }
+    .recipient {
+        margin-top: 38px; font-size: 44px; font-weight: 600; color: #ffe9b8;
+        text-shadow: 0 4px 18px rgba(0,0,0,.5);
+        opacity: 0; transform: translateY(30px);
+        animation: riseIn 1s ease-out 1.5s forwards;
+    }
+    .message {
+        margin-top: 26px; font-size: 27px; line-height: 1.65; color: #d7e3ff; max-width: 880px;
+        opacity: 0; transform: translateY(30px);
+        animation: riseIn 1s ease-out 2.1s forwards;
+    }
+    .signature {
+        margin-top: 44px; font-size: 24px; color: #9db4e8; font-style: italic;
+        opacity: 0; transform: translateY(30px);
+        animation: riseIn 1s ease-out 2.7s forwards;
+    }
+    .sparkle-line {
+        margin-top: 30px; width: 0; height: 3px; border-radius: 3px;
+        background: linear-gradient(90deg, transparent, #ffd86b, transparent);
+        animation: lineGrow 1.1s ease-out 2.4s forwards;
+    }
+    @keyframes riseIn { to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes lineGrow { to { width: 420px; } }
+    .tree {
+        position: absolute; bottom: -8px; font-size: 150px; filter: drop-shadow(0 0 22px rgba(90,255,170,.35));
+        opacity: 0; animation: riseIn 1.2s ease-out .9s forwards;
+    }
+    .tree.left { left: 90px; transform: translateY(50px); }
+    .tree.right { right: 90px; transform: translateY(50px); }
+</style>
+</head>
+<body>
+    <div class="stars" id="stars"></div>
+    <div class="glow-moon"></div>
+    <canvas id="snow" width="1280" height="720"></canvas>
+    <div class="tree left">🎄</div>
+    <div class="tree right">🎁</div>
+
+    <div class="content">
+        <div class="title" id="title">С Новым <span class="year" id="year">2027</span> годом!</div>
+        <div class="sparkle-line"></div>
+        <div class="recipient" id="recipient">Дорогая Анна!</div>
+        <div class="message" id="message">Пусть наступающий год принесёт счастье, здоровье и вдохновение. Желаю волшебных моментов, тёплых встреч и исполнения самых заветных желаний!</div>
+        <div class="signature" id="signature">С любовью, ваша семья</div>
+    </div>
+
+<script>
+    // ===== Единый контракт шаблона: window.initTemplate(data) =====
+    // data: { title, year, recipientName, message, signature, snowflakeCount }
+    window.initTemplate = function (data) {
+        data = data || {};
+        try {
+            if (data.title) document.getElementById('title').childNodes[0].textContent = data.title;
+            if (data.year) document.getElementById('year').textContent = data.year;
+            if (data.recipientName) document.getElementById('recipient').textContent = data.recipientName;
+            if (data.message) document.getElementById('message').textContent = data.message;
+            if (data.signature) document.getElementById('signature').textContent = data.signature;
+        } catch (e) { /* шаблон остаётся с дефолтными значениями */ }
+        initStars();
+        initSnow(Number(data.snowflakeCount) || 160);
+    };
+
+    // Мерцающие звёзды (div-элементы со случайной позицией и фазой).
+    function initStars() {
+        var host = document.getElementById('stars');
+        for (var i = 0; i < 70; i++) {
+            var s = document.createElement('div');
+            s.className = 'star';
+            var size = 1.5 + Math.random() * 2.5;
+            s.style.width = size + 'px';
+            s.style.height = size + 'px';
+            s.style.left = (Math.random() * 1280) + 'px';
+            s.style.top = (Math.random() * 460) + 'px';
+            s.style.animationDelay = (Math.random() * 2.4) + 's';
+            s.style.animationDuration = (1.6 + Math.random() * 2.2) + 's';
+            host.appendChild(s);
+        }
+    }
+
+    // Падающий снег на canvas.
+    function initSnow(count) {
+        var canvas = document.getElementById('snow');
+        var ctx = canvas.getContext('2d');
+        var flakes = [];
+        for (var i = 0; i < count; i++) {
+            flakes.push({
+                x: Math.random() * 1280,
+                y: Math.random() * 720,
+                r: 1.2 + Math.random() * 3.4,
+                speed: 0.4 + Math.random() * 1.4,
+                drift: Math.random() * 2 * Math.PI,
+                driftSpeed: 0.008 + Math.random() * 0.02
+            });
+        }
+        (function frame() {
+            ctx.clearRect(0, 0, 1280, 720);
+            ctx.fillStyle = 'rgba(255,255,255,0.88)';
+            for (var j = 0; j < flakes.length; j++) {
+                var f = flakes[j];
+                f.y += f.speed;
+                f.drift += f.driftSpeed;
+                f.x += Math.sin(f.drift) * 0.6;
+                if (f.y > 730) { f.y = -10; f.x = Math.random() * 1280; }
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            requestAnimationFrame(frame);
+        })();
+    }
+
+    // Автозапуск с дефолтными данными (если открыт напрямую в браузере).
+    window.initTemplate(window.__renderData || {});
+</script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+## .NET
+bin/
+obj/
+out/
+artifacts/
+publish/
+*.user
+*.suo
+*.userprefs
+*.csproj.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.cache
+*.dll
+*.exe
+*.log
+[Ll]ogs/
+TestResults/
+*.binlog
+
+## Rider / VS
+.idea/
+.vs/
+.vscode/
+*.swp
+*~
+
+## User-specific files
+appsettings.*.local.json
+*.local.json
+
+## MAUI / Android
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+capture.png
+xcuserdata/
+*.keystore
+!debug.keystore
+Platforms/Android/bin/
+Platforms/Android/obj/
+Platforms/Android/Services/
+*.user
+Resource.designer.cs
+
+## iOS / Mac
+Platforms/iOS/bin/
+Platforms/iOS/obj/
+Platforms/MacCatalyst/bin/
+Platforms/MacCatalyst/obj/
+*.dSYM/
+*.ipa
+*.mrulet
+Entitlements.plist.tmp
+
+## Windows
+Platforms/Windows/bin/
+Platforms/Windows/obj/
+*.appx
+*.appxbundle
+*.appxupload
+*.msix
+*.msixbundle
+*.msixupload
+*.pkg
+AppPackages/
+
+## Node / Playwright (локальный запуск)
+node_modules/
+playwright-report/
+test-results/
+
+## OS
+.DS_Store
+Thumbs.db
+*.tmp
+*.temp
+
+## Временные файлы рендеринга
+videorender/
+*.webm
+!wwwroot/templates/*.html
+wwwroot/audio/*.mp3
+wwwroot/audio/*.wav

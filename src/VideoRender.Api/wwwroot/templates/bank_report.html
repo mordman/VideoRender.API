@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<!-- template-meta: title=Годовой отчёт банка; description=Финансовые сторис: приветствие с бегущими цифрами оборота, анимированный график топ-3 категорий трат, финал с кэшбэком и статусом клиента; complexity=advanced; defaultDuration=15; minDuration=8; maxDuration=45 -->
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Годовой отчёт</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1280px; height: 720px; overflow: hidden; }
+    body {
+        font-family: 'Manrope', 'Segoe UI', sans-serif;
+        background: #060913;
+        color: #e8eefc;
+        position: relative;
+    }
+    .bg-grid {
+        position: absolute; inset: 0;
+        background:
+            radial-gradient(ellipse at 20% 10%, rgba(0,229,255,.14), transparent 45%),
+            radial-gradient(ellipse at 85% 85%, rgba(157,78,255,.16), transparent 45%),
+            linear-gradient(rgba(120,160,255,.05) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(120,160,255,.05) 1px, transparent 1px);
+        background-size: auto, auto, 64px 64px, 64px 64px;
+    }
+    .noise-line {
+        position: absolute; left: 0; right: 0; height: 2px;
+        background: linear-gradient(90deg, transparent, #00e5ff, transparent);
+        opacity: .5; animation: scanMove 7s linear infinite;
+    }
+    @keyframes scanMove { 0% { top: 0; } 100% { top: 720px; } }
+
+    .scene {
+        position: absolute; inset: 0; padding: 66px 90px;
+        opacity: 0; visibility: hidden;
+        transition: opacity .55s ease, visibility .55s;
+        display: flex; flex-direction: column;
+    }
+    .scene.active { opacity: 1; visibility: visible; }
+
+    .brand-row { display: flex; align-items: center; gap: 16px; }
+    .brand-mark {
+        width: 44px; height: 44px; border-radius: 12px;
+        background: linear-gradient(135deg, #00e5ff, #7c5cff);
+        display: flex; align-items: center; justify-content: center;
+        font-family: 'Unbounded', sans-serif; font-weight: 800; font-size: 20px; color: #04101c;
+        box-shadow: 0 0 24px rgba(0,229,255,.5);
+    }
+    .brand-name { font-family: 'Unbounded', sans-serif; font-size: 21px; letter-spacing: 3px; color: #9fdcff; text-transform: uppercase; }
+    .scene-label {
+        margin-left: auto; font-size: 16px; letter-spacing: 4px; text-transform: uppercase;
+        color: #5c7392; border: 1px solid #223049; padding: 8px 18px; border-radius: 999px;
+    }
+
+    /* ===== Сцена 1: приветствие и оборот ===== */
+    .greeting { margin-top: 74px; font-size: 30px; color: #9fb4d8; }
+    .greeting .name { color: #fff; font-weight: 800; }
+    .turnover-label { margin-top: 38px; font-size: 19px; letter-spacing: 3px; color: #5c7392; text-transform: uppercase; }
+    .turnover-value {
+        margin-top: 8px; font-family: 'Unbounded', sans-serif; font-weight: 800;
+        font-size: 104px; line-height: 1;
+        background: linear-gradient(90deg, #00e5ff, #7c5cff, #00e5ff);
+        background-size: 200% 100%;
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+        text-shadow: 0 0 60px rgba(0,229,255,.25);
+        animation: gradFlow 4s linear infinite;
+    }
+    @keyframes gradFlow { 0% { background-position: 0% 0; } 100% { background-position: 200% 0; } }
+    .turnover-sub { margin-top: 22px; font-size: 24px; color: #c3d3f2; }
+    .turnover-sub b { color: #ffd76b; }
+    .mini-stats { margin-top: 44px; display: flex; gap: 22px; }
+    .mini-stat {
+        flex: 1; background: rgba(18, 28, 50, .72); border: 1px solid #223049;
+        border-radius: 18px; padding: 20px 26px;
+    }
+    .mini-stat .v { font-family: 'Unbounded', sans-serif; font-size: 33px; font-weight: 800; color: #00e5ff; }
+    .mini-stat .k { margin-top: 7px; font-size: 16px; color: #5c7392; }
+
+    /* ===== Сцена 2: категории ===== */
+    .scene2-body { margin-top: 60px; flex: 1; display: flex; flex-direction: column; }
+    .chart-title { font-family: 'Unbounded', sans-serif; font-size: 40px; font-weight: 800; color: #fff; }
+    .chart-sub { margin-top: 12px; font-size: 21px; color: #9fb4d8; }
+    .bars { margin-top: 52px; display: flex; flex-direction: column; gap: 38px; }
+    .bar-row { display: grid; grid-template-columns: 280px 1fr 150px; align-items: center; gap: 24px; }
+    .bar-cat { display: flex; align-items: center; gap: 15px; font-size: 23px; font-weight: 600; color: #dbe6ff; }
+    .bar-cat .ico {
+        width: 52px; height: 52px; border-radius: 14px; font-size: 26px;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(0,229,255,.12); border: 1px solid rgba(0,229,255,.35);
+    }
+    .bar-track { height: 34px; border-radius: 999px; background: rgba(28, 40, 66, .8); overflow: hidden; position: relative; }
+    .bar-fill {
+        height: 100%; width: 0; border-radius: 999px;
+        background: linear-gradient(90deg, #00e5ff, #7c5cff);
+        box-shadow: 0 0 22px rgba(0,229,255,.45);
+        transition: width 1.4s cubic-bezier(.22,.9,.3,1);
+    }
+    .bar-row:nth-child(2) .bar-fill { background: linear-gradient(90deg, #7c5cff, #d96bff); box-shadow: 0 0 22px rgba(157,78,255,.45); }
+    .bar-row:nth-child(3) .bar-fill { background: linear-gradient(90deg, #d96bff, #ff7ab8); box-shadow: 0 0 22px rgba(255,122,184,.4); }
+    .bar-amount { text-align: right; font-family: 'Unbounded', sans-serif; font-size: 23px; font-weight: 800; color: #fff; }
+    .bar-amount .pct { display: block; font-family: 'Manrope', sans-serif; font-size: 15px; font-weight: 600; color: #5c7392; margin-top: 4px; }
+
+    /* ===== Сцена 3: финал ===== */
+    .scene3-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .cashback-ring {
+        width: 300px; height: 300px; border-radius: 50%;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        background:
+            radial-gradient(closest-side, #0a1020 79%, transparent 80% 100%),
+            conic-gradient(#00e5ff calc(var(--pct) * 1%), rgba(28,40,66,.9) 0);
+        box-shadow: 0 0 80px rgba(0,229,255,.18);
+    }
+    .cashback-value { font-family: 'Unbounded', sans-serif; font-size: 58px; font-weight: 800; color: #fff; }
+    .cashback-value span { font-size: 30px; color: #00e5ff; }
+    .cashback-caption { margin-top: 6px; font-size: 18px; letter-spacing: 2px; color: #5c7392; text-transform: uppercase; }
+    .status-chip {
+        margin-top: 46px; display: inline-flex; align-items: center; gap: 14px;
+        border: 1px solid rgba(255,215,107,.5); background: rgba(255,215,107,.09);
+        color: #ffd76b; border-radius: 999px; padding: 16px 36px;
+        font-size: 26px; font-weight: 800; letter-spacing: 1px;
+        box-shadow: 0 0 40px rgba(255,215,107,.15);
+    }
+    .final-note { margin-top: 26px; font-size: 22px; color: #9fb4d8; max-width: 760px; line-height: 1.55; }
+
+    /* Прогресс-таймлайн снизу */
+    .timeline {
+        position: absolute; bottom: 34px; left: 90px; right: 90px;
+        display: flex; align-items: center; gap: 10px;
+    }
+    .tl-seg { flex: 1; height: 5px; border-radius: 999px; background: #1c2842; overflow: hidden; }
+    .tl-seg i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #00e5ff, #7c5cff); transition: width .8s ease; }
+    .tl-dot {
+        width: 13px; height: 13px; border-radius: 50%; background: #1c2842;
+        border: 2px solid #3a4c74; flex: none;
+    }
+    .tl-dot.on { background: #00e5ff; border-color: #00e5ff; box-shadow: 0 0 14px rgba(0,229,255,.8); }
+</style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="noise-line"></div>
+
+    <!-- Сцена 1 -->
+    <section class="scene" id="scene1">
+        <div class="brand-row">
+            <div class="brand-mark">V</div>
+            <div class="brand-name" id="bankName">Vega Bank</div>
+            <div class="scene-label">Ваш 2026 год</div>
+        </div>
+        <div class="greeting" id="greeting"><span class="name">Александр</span>, вот что показал ваш год</div>
+        <div class="turnover-label">Оборот по карте за год</div>
+        <div class="turnover-value" id="turnover">1 248 500 ₽</div>
+        <div class="turnover-sub" id="turnoverSub">Это на <b>+18%</b> больше, чем в 2025</div>
+        <div class="mini-stats">
+            <div class="mini-stat"><div class="v" id="stat1v">1 214</div><div class="k" id="stat1k">операций за год</div></div>
+            <div class="mini-stat"><div class="v" id="stat2v">186</div><div class="k" id="stat2k">дней с покупками</div></div>
+            <div class="mini-stat"><div class="v" id="stat3v">8 420 ₽</div><div class="k" id="stat3k">средний чек</div></div>
+        </div>
+    </section>
+
+    <!-- Сцена 2 -->
+    <section class="scene" id="scene2">
+        <div class="brand-row">
+            <div class="brand-mark">V</div>
+            <div class="brand-name" id="bankName2">Vega Bank</div>
+            <div class="scene-label">Куда уходил бюджет</div>
+        </div>
+        <div class="scene2-body">
+            <div class="chart-title">Топ-3 категорий расходов</div>
+            <div class="chart-sub" id="chartSub">Мы сгруппировали все ваши покупки за год</div>
+            <div class="bars" id="bars">
+                <div class="bar-row">
+                    <div class="bar-cat"><span class="ico">🍽</span><span class="cat-name">Кафе и рестораны</span></div>
+                    <div class="bar-track"><div class="bar-fill" data-percent="34"></div></div>
+                    <div class="bar-amount"><span class="amt">424 490 ₽</span><span class="pct">34% расходов</span></div>
+                </div>
+                <div class="bar-row">
+                    <div class="bar-cat"><span class="ico">🛒</span><span class="cat-name">Супермаркеты</span></div>
+                    <div class="bar-track"><div class="bar-fill" data-percent="29"></div></div>
+                    <div class="bar-amount"><span class="amt">362 065 ₽</span><span class="pct">29% расходов</span></div>
+                </div>
+                <div class="bar-row">
+                    <div class="bar-cat"><span class="ico">✈️</span><span class="cat-name">Путешествия</span></div>
+                    <div class="bar-track"><div class="bar-fill" data-percent="18"></div></div>
+                    <div class="bar-amount"><span class="amt">224 730 ₽</span><span class="pct">18% расходов</span></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Сцена 3 -->
+    <section class="scene" id="scene3">
+        <div class="brand-row">
+            <div class="brand-mark">V</div>
+            <div class="brand-name" id="bankName3">Vega Bank</div>
+            <div class="scene-label">Итоги года</div>
+        </div>
+        <div class="scene3-body">
+            <div class="cashback-ring" id="cashbackRing" style="--pct: 0;">
+                <div class="cashback-value" id="cashbackValue">38 400 <span>₽</span></div>
+                <div class="cashback-caption">кэшбэк за год</div>
+            </div>
+            <div class="status-chip" id="statusChip">★ Статус: Premium</div>
+            <div class="final-note" id="finalNote">Спасибо, что вы с нами! В 2027 году вас ждут повышенный кэшбэк в поездках и бесплатные переводы по всему миру.</div>
+        </div>
+    </section>
+
+    <div class="timeline" id="timeline">
+        <div class="tl-dot" data-dot="1"></div>
+        <div class="tl-seg"><i data-seg="1"></i></div>
+        <div class="tl-dot" data-dot="2"></div>
+        <div class="tl-seg"><i data-seg="2"></i></div>
+        <div class="tl-dot" data-dot="3"></div>
+    </div>
+
+<script>
+    // ===== Единый контракт шаблона =====
+    // data: { bankName, clientName, year,
+    //         turnover: { amount, currency, changePercent, stats: [{value,label}] },
+    //         categories: [{ name, icon, amount, percent }],
+    //         cashback: { amount, percent, status, note } }
+    window.initTemplate = function (data) {
+        data = data || {};
+        try {
+            var year = data.year || '2026';
+            document.querySelectorAll('.scene-label').forEach(function (el, i) {
+                if (i === 0) el.textContent = 'Ваш ' + year + ' год';
+            });
+            if (data.bankName) {
+                document.getElementById('bankName').textContent = data.bankName;
+                document.getElementById('bankName2').textContent = data.bankName;
+                document.getElementById('bankName3').textContent = data.bankName;
+                document.querySelector('.brand-mark').textContent = (data.bankName || 'V').trim().charAt(0).toUpperCase();
+            }
+            if (data.clientName) {
+                document.getElementById('greeting').innerHTML = '<span class="name"></span>, вот что показал ваш год';
+                document.querySelector('#greeting .name').textContent = data.clientName;
+            }
+
+            // Сцена 1: оборот
+            if (data.turnover) {
+                var t = data.turnover;
+                if (typeof t.amount === 'number') {
+                    animateNumber(document.getElementById('turnover'), 0, t.amount, 1800, function (v) {
+                        return formatMoney(v, t.currency || '₽');
+                    });
+                }
+                if (typeof t.changePercent === 'number') {
+                    var sign = t.changePercent >= 0 ? '+' : '';
+                    document.getElementById('turnoverSub').innerHTML =
+                        'Это на <b>' + sign + t.changePercent + '%</b> больше, чем в ' + (Number(year) - 1);
+                }
+                if (Array.isArray(t.stats) && t.stats.length) {
+                    for (var i = 0; i < Math.min(3, t.stats.length); i++) {
+                        document.getElementById('stat' + (i + 1) + 'v').textContent = t.stats[i].value;
+                        document.getElementById('stat' + (i + 1) + 'k').textContent = t.stats[i].label;
+                    }
+                }
+            }
+
+            // Сцена 2: категории
+            if (Array.isArray(data.categories) && data.categories.length) {
+                var bars = document.getElementById('bars');
+                bars.innerHTML = '';
+                data.categories.slice(0, 3).forEach(function (cat) {
+                    var row = document.createElement('div');
+                    row.className = 'bar-row';
+                    row.innerHTML =
+                        '<div class="bar-cat"><span class="ico">' + (cat.icon || '•') + '</span><span class="cat-name"></span></div>' +
+                        '<div class="bar-track"><div class="bar-fill" data-percent="0"></div></div>' +
+                        '<div class="bar-amount"><span class="amt"></span><span class="pct"></span></div>';
+                    row.querySelector('.cat-name').textContent = cat.name || '';
+                    row.querySelector('.amt').textContent = cat.amount || '';
+                    row.querySelector('.pct').textContent = (cat.percent || 0) + '% расходов';
+                    row.querySelector('.bar-fill').dataset.percent = Math.max(4, Math.min(100, Number(cat.percent) || 10));
+                    bars.appendChild(row);
+                });
+            }
+
+            // Сцена 3: кэшбэк
+            if (data.cashback) {
+                var c = data.cashback;
+                if (typeof c.amount === 'number') {
+                    animateNumber(document.getElementById('cashbackValue'), 0, c.amount, 1600, function (v) {
+                        return Math.round(v).toLocaleString('ru-RU') + ' <span>₽</span>';
+                    });
+                }
+                var ring = document.getElementById('cashbackRing');
+                var targetPct = Math.max(12, Math.min(100, Number(c.percent) || 62));
+                setTimeout(function () { ring.style.setProperty('--pct', targetPct); }, 250);
+                if (c.status) document.getElementById('statusChip').textContent = '★ Статус: ' + c.status;
+                if (c.note) document.getElementById('finalNote').textContent = c.note;
+            }
+        } catch (e) { /* дефолтный контент остаётся */ }
+    };
+
+    // Бегущие цифры: анимирует число от start до end за durationMs.
+    function animateNumber(el, start, end, durationMs, format) {
+        var t0 = performance.now();
+        function tick(now) {
+            var p = Math.min(1, (now - t0) / durationMs);
+            var eased = 1 - Math.pow(1 - p, 3);
+            el.innerHTML = format(start + (end - start) * eased);
+            if (p < 1) requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+    }
+    function formatMoney(v, currency) {
+        return Math.round(v).toLocaleString('ru-RU') + ' ' + (currency || '₽');
+    }
+
+    // Поэтапный JS-таймлайн: сцена 1 -> сцена 2 (заполнение баров) -> сцена 3.
+    var TIMINGS = { scene1: 0, scene2: 4600, scene3: 9200, barDelay: 500 };
+    var started = false;
+
+    function playTimeline() {
+        if (started) return;
+        started = true;
+
+        showScene(1);
+
+        setTimeout(function () {
+            showScene(2);
+            // Заполняем бары каскадом.
+            document.querySelectorAll('.bar-fill').forEach(function (fill, idx) {
+                setTimeout(function () {
+                    fill.style.width = fill.dataset.percent * 2.6 + '%'; // масштаб: 40% -> полоса на всю ширину
+                }, TIMINGS.barDelay + idx * 260);
+            });
+        }, TIMINGS.scene2);
+
+        setTimeout(function () { showScene(3); }, TIMINGS.scene3);
+    }
+
+    function showScene(n) {
+        [1, 2, 3].forEach(function (i) {
+            document.getElementById('scene' + i).classList.toggle('active', i === n);
+        });
+        // Таймлайн-индикатор.
+        document.querySelectorAll('.tl-dot').forEach(function (dot) {
+            dot.classList.toggle('on', Number(dot.dataset.dot) <= n);
+        });
+        document.querySelectorAll('.tl-seg i').forEach(function (seg) {
+            seg.style.width = Number(seg.dataset.seg) < n ? '100%' : '0';
+        });
+    }
+
+    // initTemplate вызывается до старта таймлайна: даём 600 мс на подстановку данных.
+    window.initTemplate(window.__renderData || {});
+    setTimeout(playTimeline, 600);
+</script>
+</body>
+</html>

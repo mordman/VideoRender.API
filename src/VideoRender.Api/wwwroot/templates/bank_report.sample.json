@@ -1,0 +1,26 @@
+{
+  "bankName": "Vega Bank",
+  "clientName": "Александр",
+  "year": "2026",
+  "turnover": {
+    "amount": 1248500,
+    "currency": "₽",
+    "changePercent": 18,
+    "stats": [
+      { "value": "1 214", "label": "операций за год" },
+      { "value": "186", "label": "дней с покупками" },
+      { "value": "8 420 ₽", "label": "средний чек" }
+    ]
+  },
+  "categories": [
+    { "name": "Кафе и рестораны", "icon": "🍽", "amount": "424 490 ₽", "percent": 34 },
+    { "name": "Супермаркеты", "icon": "🛒", "amount": "362 065 ₽", "percent": 29 },
+    { "name": "Путешествия", "icon": "✈️", "amount": "224 730 ₽", "percent": 18 }
+  ],
+  "cashback": {
+    "amount": 38400,
+    "percent": 62,
+    "status": "Premium",
+    "note": "Спасибо, что вы с нами! В 2027 году вас ждут повышенный кэшбэк в поездках и бесплатные переводы по всему миру."
+  }
+}
