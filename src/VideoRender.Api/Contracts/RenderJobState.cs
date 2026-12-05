@@ -18,6 +18,9 @@ public class RenderJobState
 
     public string? VideoUrl { get; set; }
 
+    /// <summary>HTML страницы для page-задач (POST /api/render/page/async); null для видео-задач.</summary>
+    public string? PageHtml { get; set; }
+
     public long? FileSizeBytes { get; set; }
 
     public long? RenderTimeMs { get; set; }

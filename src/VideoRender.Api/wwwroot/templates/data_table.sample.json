@@ -1,0 +1,22 @@
+{
+  "title": "Продажи по регионам",
+  "subtitle": "Q4 2026 · тыс. ₽",
+  "columns": [
+    { "key": "region", "label": "Регион" },
+    { "key": "sales", "label": "Продажи", "align": "right", "bar": true },
+    { "key": "growth", "label": "Рост", "align": "right", "suffix": "%", "signed": true },
+    { "key": "share", "label": "Доля", "align": "right", "suffix": "%" }
+  ],
+  "rows": [
+    { "region": "Москва", "sales": 4280, "growth": 14.2, "share": 31 },
+    { "region": "Санкт-Петербург", "sales": 2910, "growth": 9.8, "share": 21 },
+    { "region": "Казань", "sales": 1730, "growth": 18.6, "share": 12.5 },
+    { "region": "Новосибирск", "sales": 1490, "growth": -2.4, "share": 10.8 },
+    { "region": "Екатеринбург", "sales": 1310, "growth": 6.1, "share": 9.5 },
+    { "region": "Прочие", "sales": 2080, "growth": 4.4, "share": 15.2 }
+  ],
+  "highlightIndex": 0,
+  "totalLabel": "Итого",
+  "totalKey": "sales",
+  "footnote": "Источник: внутренняя аналитика · сформировано VideoRender.API"
+}

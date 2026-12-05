@@ -29,6 +29,8 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     private bool _isConnected;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RenderCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PreviewPageCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -39,6 +41,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RenderCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PreviewPageCommand))]
     private TemplateInfo? _selectedTemplate;
 
     [ObservableProperty]
@@ -84,6 +87,14 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty]
     private string _resultInfo = string.Empty;
 
+    /// <summary>HTML страницы, на которой основан рендер (POST /api/render/page); null — предпросмотр скрыт.</summary>
+    [ObservableProperty]
+    private string? _pagePreviewHtml;
+
+    public bool IsPagePreviewVisible => !string.IsNullOrEmpty(PagePreviewHtml);
+
+    partial void OnPagePreviewHtmlChanged(string? value) => OnPropertyChanged(nameof(IsPagePreviewVisible));
+
     [ObservableProperty]
     private ObservableCollection<VideoLogEntry> _videoLog = [];
 
@@ -106,40 +117,59 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
+        await EnsureConnectedAsync();
+
+        // После успешного подключения сразу обновляем каталог шаблонов.
+        if (IsConnected) await LoadTemplatesAsync();
+    }
+
+    /// <summary>
+    /// Гарантирует активное SignalR-соединение. Предыдущее соединение всегда освобождается,
+    /// чтобы не оставалось «зависших» сессий с фоновым автопереподключением.
+    /// </summary>
+    private async Task EnsureConnectedAsync()
+    {
+        if (_hub is { State: HubConnectionState.Connected }) return;
+
         try
         {
             IsBusy = true;
             BusyText = "Подключение к API…";
             _api.BaseUrl = BaseUrl;
 
+            await DisposeHubAsync();
+
             string hubUrl = $"{BaseUrl.TrimEnd('/')}/hubs/render";
-            _hub = new HubConnectionBuilder()
+            HubConnection hub = new HubConnectionBuilder()
                 .WithUrl(hubUrl)
                 .WithAutomaticReconnect()
                 .Build();
+            _hub = hub;
 
-            RegisterHubHandlers(_hub);
+            RegisterHubHandlers(hub);
 
-            _hub.Closed += async error =>
+            hub.Closed += async error =>
             {
                 ConnectionStatus = "Disconnected";
                 IsConnected = false;
                 await MainThread.InvokeOnMainThreadAsync(() => StatusText = $"Соединение потеряно: {error?.Message ?? "нет данных"}");
             };
-            _hub.Reconnected += async id =>
+            hub.Reconnected += async id =>
             {
                 ConnectionStatus = "Connected";
                 IsConnected = true;
                 await MainThread.InvokeOnMainThreadAsync(() => StatusText = "Соединение восстановлено");
             };
 
-            await _hub.StartAsync();
+            await hub.StartAsync();
             ConnectionStatus = "Connected";
             IsConnected = true;
             StatusText = "Подключено к " + BaseUrl;
         }
         catch (Exception ex)
         {
+            // Не оставляем полуоткрытое соединение, продолжающее переподключаться в фоне.
+            await DisposeHubAsync();
             ConnectionStatus = "Disconnected";
             IsConnected = false;
             StatusText = "Ошибка подключения: " + ex.Message;
@@ -149,6 +179,15 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             IsBusy = false;
             LoadTemplatesCommand.NotifyCanExecuteChanged();
             RenderCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private async Task DisposeHubAsync()
+    {
+        HubConnection? hub = Interlocked.Exchange(ref _hub, null);
+        if (hub is not null)
+        {
+            try { await hub.DisposeAsync(); } catch { /* соединение уже закрыто */ }
         }
     }
 
@@ -192,11 +231,9 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private async Task DisconnectAsync()
     {
-        if (_hub is not null)
-        {
-            try { await _hub.DisposeAsync(); } catch { /* соединение уже закрыто */ }
-            _hub = null;
-        }
+        // Отменяем активный рендер/поллинг, чтобы после отключения не осталось фоновых запросов.
+        _renderCts?.Cancel();
+        await DisposeHubAsync();
         ConnectionStatus = "Disconnected";
         IsConnected = false;
         StatusText = "Отключено";
@@ -261,12 +298,54 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private bool CanRender() => SelectedTemplate is not null && !IsBusy;
 
+    // ---------- Предпросмотр страницы (без рендеринга видео) ----------
+
+    /// <summary>
+    /// Запрашивает у API HTML-страницу, на которой основан рендер (шаблон + данные),
+    /// и показывает её в WebView. Видео не генерируется.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanRender))]
+    private async Task PreviewPageAsync()
+    {
+        if (SelectedTemplate is null) return;
+
+        try
+        {
+            IsBusy = true;
+            BusyText = "Формирование страницы…";
+            StatusText = "Запрос страницы предпросмотра…";
+            _api.BaseUrl = BaseUrl;
+
+            var request = new RenderRequest
+            {
+                TemplateName = SelectedTemplate.Name,
+                DurationSeconds = DurationSeconds,
+                AudioFileName = SelectedAudioTrack is null || SelectedAudioTrack.StartsWith("—") ? null : SelectedAudioTrack,
+                DataJson = DataJson
+            };
+            PagePreviewHtml = await _api.GetRenderPageAsync(request);
+            StatusText = $"Страница «{SelectedTemplate.Title}» готова (видео не генерировалось)";
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Ошибка предпросмотра: " + ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ClosePagePreview() => PagePreviewHtml = null;
+
     [RelayCommand(CanExecute = nameof(CanRender))]
     private async Task RenderAsync()
     {
         if (SelectedTemplate is null) return;
 
         _renderCts?.Cancel();
+        _renderCts?.Dispose();
         _renderCts = new CancellationTokenSource();
         CancellationToken ct = _renderCts.Token;
 
@@ -331,7 +410,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         // Убеждаемся, что SignalR-соединение активно (нужно для прогресса в реальном времени).
         if (_hub is null || _hub.State != HubConnectionState.Connected)
         {
-            await ConnectAsync();
+            await EnsureConnectedAsync();
         }
         if (_hub is null || _hub.State != HubConnectionState.Connected)
         {
@@ -365,17 +444,22 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             completion.TrySetException(new InvalidOperationException(error));
         }
 
-        _hub.On<string, string?, long, long>("RenderCompleted", OnCompleted);
-        _hub.On<string, string>("RenderFailed", OnFailed);
+        IDisposable completedSubscription = _hub.On<string, string?, long, long>("RenderCompleted", OnCompleted);
+        IDisposable failedSubscription = _hub.On<string, string>("RenderFailed", OnFailed);
 
         try
         {
             await _hub.InvokeAsync("SubscribeToJob", accepted.JobId, ct);
 
             // Без SignalR-события (например, клиент переподключился) — fallback на поллинг статуса.
+            using var pollingCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             Task signalrTask = completion.Task;
-            Task pollingTask = PollStatusFallbackAsync(accepted.JobId, completion, ct);
+            Task pollingTask = PollStatusFallbackAsync(accepted.JobId, completion, pollingCts.Token);
             await Task.WhenAny(signalrTask, pollingTask);
+
+            // Останавливаем поллинг сразу после финального события и наблюдаем его исключение.
+            pollingCts.Cancel();
+            try { await pollingTask; } catch (OperationCanceledException) { }
 
             if (signalrTask.IsFaulted) throw signalrTask.Exception!.GetBaseException();
             ProgressPercent = 100;
@@ -383,8 +467,8 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
         }
         finally
         {
-            _hub.Remove("RenderCompleted", (Action<string, string?, long, long>)OnCompleted);
-            _hub.Remove("RenderFailed", (Action<string, string>)OnFailed);
+            completedSubscription.Dispose();
+            failedSubscription.Dispose();
             try { await _hub.InvokeAsync("UnsubscribeFromJob", accepted.JobId, CancellationToken.None); }
             catch { /* хаб уже недоступен — не критично */ }
         }
@@ -490,10 +574,8 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         _renderCts?.Cancel();
         _renderCts?.Dispose();
-        if (_hub is not null)
-        {
-            try { await _hub.DisposeAsync(); } catch { /* уже освобождён */ }
-        }
+        await DisposeHubAsync();
+        _api.Dispose();
         GC.SuppressFinalize(this);
     }
 }

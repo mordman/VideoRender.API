@@ -50,10 +50,24 @@ public class RenderResultResponse
     public string? Stage { get; set; }
     public int ProgressPercent { get; set; }
     public string? VideoUrl { get; set; }
+    /// <summary>HTML страницы для page-задач (POST /api/render/page/async); null для видео.</summary>
+    public string? PageHtml { get; set; }
     public long? FileSizeBytes { get; set; }
     public long? RenderTimeMs { get; set; }
     public string? Error { get; set; }
     public string? ObjectKey { get; set; }
+}
+
+/// <summary>Ответ POST /api/render/page (JSON-конверт с HTML-страницей вместо видео).</summary>
+public class RenderPageResponse
+{
+    public string TemplateName { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public string? Stage { get; set; }
+    public int ProgressPercent { get; set; }
+    public string Html { get; set; } = string.Empty;
+    public long PageSizeBytes { get; set; }
+    public long? RenderTimeMs { get; set; }
 }
 
 /// <summary>Ответ 202 от POST /api/render/async.</summary>

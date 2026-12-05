@@ -49,9 +49,11 @@ public class FfmpegEncoder
     }
 
     /// <summary>
-    /// Кодирует .webm в .mp4. Если задан audioFilePath — микширует звук в AAC.
+    /// Кодирует .webm в .mp4 заданного размера (width×height) и качества.
+    /// Если задан audioFilePath — микширует звук в AAC.
     /// Короткое видео (меньше кадров, чем нужно x264) дополняется tpad-клоном последнего кадра,
     /// а длинная аудиодорожка обрезается по длительности видео (-shortest).
+    /// quality: low → CRF 28, medium → CRF 23, high → CRF 18; null → Ffmpeg:Crf из конфигурации.
     /// </summary>
     /// <returns>Путь к готовому .mp4.</returns>
     public async Task<string> EncodeAsync(
@@ -59,6 +61,9 @@ public class FfmpegEncoder
         string? audioFilePath,
         int durationSeconds,
         string jobId,
+        int width,
+        int height,
+        string? quality,
         CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(_renderOptions.TempDirectory);
@@ -75,8 +80,16 @@ public class FfmpegEncoder
             arguments.Append($"-i \"{webmPath}\" ");
         }
 
-        arguments.Append("-filter:v \"fps=30,format=yuv420p\" ");
-        arguments.Append($"-c:v {_encoderOptions.VideoCodec} -preset {_encoderOptions.Preset} -crf {_encoderOptions.Crf} ");
+        int crf = quality?.ToLowerInvariant() switch
+        {
+            "low" => 28,
+            "medium" => 23,
+            "high" => 18,
+            _ => _encoderOptions.Crf
+        };
+
+        arguments.Append($"-filter:v \"fps=30,scale={width}:{height},format=yuv420p\" ");
+        arguments.Append($"-c:v {_encoderOptions.VideoCodec} -preset {_encoderOptions.Preset} -crf {crf} ");
 
         if (!string.IsNullOrEmpty(audioFilePath))
         {

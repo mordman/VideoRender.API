@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
              xmlns:viewModels="clr-namespace:VideoRender.Client.ViewModels"
+             xmlns:models="clr-namespace:VideoRender.Client.Models"
              x:Class="VideoRender.Client.Pages.MainPage"
              x:DataType="viewModels:MainViewModel"
              Title="VideoRender Client"
@@ -131,7 +132,7 @@
                         <toolkit:MediaElement x:Name="VideoPlayer"
                                               Source="{Binding ResultVideoUrl}"
                                               ShouldShowPlaybackControls="True"
-                                              AspectMode="AspectFit"
+                                              Aspect="AspectFit"
                                               HeightRequest="260"
                                               BackgroundColor="Black" />
                         <HorizontalStackLayout Spacing="10">
@@ -146,6 +147,23 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <!-- Предпросмотр страницы (основа видео, без рендеринга) -->
+                <Border Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                        StrokeThickness="1" Padding="8" StrokeShape="RoundRectangle 12"
+                        IsVisible="{Binding IsPagePreviewVisible}">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <Label Grid.Column="0" Text="Предпросмотр страницы (основа видео)"
+                                   FontAttributes="Bold" FontSize="15" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="✕"
+                                    Command="{Binding ClosePagePreviewCommand}"
+                                    ToolTipProperties.Text="Закрыть предпросмотр" />
+                        </Grid>
+                        <WebView HeightRequest="420"
+                                 Source="{Binding PagePreviewHtml, Converter={StaticResource HtmlSourceConverter}}" />
+                    </VerticalStackLayout>
+                </Border>
+
                 <!-- Журнал -->
                 <Border Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
                         StrokeThickness="1" Padding="12" StrokeShape="RoundRectangle 12">
@@ -156,8 +174,7 @@
                                         SelectedItem="{Binding SelectedLogEntry}"
                                         HeightRequest="160">
                             <CollectionView.ItemTemplate>
-                                <DataTemplate x:DataType="models:VideoLogEntry"
-                                              xmlns:models="clr-namespace:VideoRender.Client.Models">
+                                <DataTemplate x:DataType="models:VideoLogEntry">
                                     <Grid Padding="8,6" ColumnDefinitions="*,Auto">
                                         <Label Grid.Column="0" Text="{Binding Display}" FontSize="13" LineBreakMode="TailTruncation" />
                                         <Label Grid.Column="1" Text="видео ▸" TextColor="#512BD4" FontSize="12" />
@@ -186,15 +203,27 @@
             </HorizontalStackLayout>
         </Border>
 
-        <Button Grid.Row="2"
-                Text="🎬 Сгенерировать видео"
-                Command="{Binding RenderCommand}"
-                FontAttributes="Bold"
-                FontSize="17"
-                BackgroundColor="#512BD4"
-                TextColor="White"
-                CornerRadius="14"
-                HeightRequest="52" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="10">
+            <Button Grid.Column="0"
+                    Text="🎬 Сгенерировать видео"
+                    Command="{Binding RenderCommand}"
+                    FontAttributes="Bold"
+                    FontSize="17"
+                    BackgroundColor="#512BD4"
+                    TextColor="White"
+                    CornerRadius="14"
+                    HeightRequest="52" />
+            <Button Grid.Column="1"
+                    Text="📄 Страница"
+                    Command="{Binding PreviewPageCommand}"
+                    FontAttributes="Bold"
+                    FontSize="17"
+                    BackgroundColor="#0E7490"
+                    TextColor="White"
+                    CornerRadius="14"
+                    HeightRequest="52"
+                    ToolTipProperties.Text="Показать HTML-страницу, на которой основан рендер (без генерации видео)" />
+        </Grid>
 
     </Grid>
 </ContentPage>

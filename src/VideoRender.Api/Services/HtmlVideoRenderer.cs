@@ -34,6 +34,9 @@ public class RenderOptions
 
     /// <summary>Служебное имя файла для захвата аудио из браузера (не используется, звук идёт через ffmpeg).</summary>
     public bool MuteBrowserAudio { get; set; } = true;
+
+    /// <summary>Сколько минут хранить завершённые задачи в реестре состояний (защита от роста памяти).</summary>
+    public int JobRetentionMinutes { get; set; } = 60;
 }
 
 /// <summary>
@@ -102,6 +105,8 @@ public class HtmlVideoRenderer : IAsyncDisposable
         string dataJson,
         int durationSeconds,
         string jobId,
+        int width,
+        int height,
         CancellationToken cancellationToken)
     {
         IBrowser browser = await GetBrowserAsync(cancellationToken);
@@ -115,10 +120,10 @@ public class HtmlVideoRenderer : IAsyncDisposable
         // Изолированный контекст на каждый рендер: свои cookies, viewport, права.
         await using IBrowserContext context = await browser.NewContextAsync(new BrowserNewContextOptions
         {
-            ViewportSize = new ViewportSize { Width = _options.Width, Height = _options.Height },
+            ViewportSize = new ViewportSize { Width = width, Height = height },
             DeviceScaleFactor = 1,
             RecordVideoDir = jobDir,
-            RecordVideoSize = new RecordVideoSize { Width = _options.Width, Height = _options.Height }
+            RecordVideoSize = new RecordVideoSize { Width = width, Height = height }
         });
 
         context.SetDefaultTimeout(30_000);
@@ -170,6 +175,87 @@ public class HtmlVideoRenderer : IAsyncDisposable
 
         _logger.LogInformation("[{JobId}] WebM готов: {Path} ({Size} байт)", jobId, webmPath, new FileInfo(webmPath).Length);
         return webmPath;
+    }
+
+    /// <summary>
+    /// Собирает HTML-страницу, на которой основан рендер: шаблон + данные,
+    /// внедрённые до запуска скриптов страницы (та же семантика, что у
+    /// AddInitScriptAsync в RenderToWebmAsync: window.__renderData = JSON.parse(...)).
+    /// Если заданы width/height, они добавляются в данные как __width/__height.
+    /// Если задан audioDataUri, звук встраивается в страницу (autoplay, loop, controls).
+    /// Используется эндпоинтами POST /api/render/page и /api/render/page/async.
+    /// </summary>
+    public static string BuildDataPage(string templateHtml, string dataJson, int? width = null, int? height = null, string? audioDataUri = null)
+    {
+        string mergedData = MergeRenderDimensions(dataJson, width, height);
+        string dataLiteral = System.Text.Json.JsonSerializer.Serialize(
+            string.IsNullOrWhiteSpace(mergedData) ? "{}" : mergedData);
+        string script = $"<script>window.__renderData = JSON.parse({dataLiteral});</script>";
+
+        int headIndex = templateHtml.IndexOf("<head>", StringComparison.OrdinalIgnoreCase);
+        string page = headIndex >= 0
+            ? templateHtml.Insert(headIndex + "<head>".Length, script)
+            : script + templateHtml;
+
+        if (!string.IsNullOrEmpty(audioDataUri))
+        {
+            page = EmbedAudio(page, audioDataUri);
+        }
+        return page;
+    }
+
+    /// <summary>
+    /// Встраивает звук в страницу как самодостаточный audio-элемент с base64 data URI:
+    /// autoplay + loop + controls, повторная попытка запуска по первому клику
+    /// (политика autoplay в браузерах). Элемент не влияет на вёрстку шаблона (fixed).
+    /// </summary>
+    private static string EmbedAudio(string page, string audioDataUri)
+    {
+        string audio =
+            $"<audio id=\"__renderAudio\" src=\"{audioDataUri}\" autoplay loop controls " +
+            "style=\"position:fixed;right:8px;bottom:8px;z-index:99999;height:32px;opacity:.85\"></audio>" +
+            "<script>(function(){var a=document.getElementById('__renderAudio');" +
+            "var p=function(){a.play().catch(function(){});};" +
+            "p();document.addEventListener('click',p,{once:true});" +
+            "document.addEventListener('touchstart',p,{once:true});})();</script>";
+
+        int bodyClose = page.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
+        return bodyClose >= 0 ? page.Insert(bodyClose, audio) : page + audio;
+    }
+
+    /// <summary>
+    /// Читает аудиофайл и строит base64 data URI с MIME-типом по расширению.
+    /// </summary>
+    public static string BuildAudioDataUri(string audioFilePath)
+    {
+        string mime = Path.GetExtension(audioFilePath).ToLowerInvariant() switch
+        {
+            ".mp3" => "audio/mpeg",
+            ".wav" => "audio/wav",
+            ".m4a" => "audio/mp4",
+            ".aac" => "audio/aac",
+            ".ogg" => "audio/ogg",
+            _ => "application/octet-stream"
+        };
+        return $"data:{mime};base64,{Convert.ToBase64String(File.ReadAllBytes(audioFilePath))}";
+    }
+
+    /// <summary>
+    /// Добавляет заданные размеры в данные шаблона как __width/__height
+    /// (только если корень данных — JSON-объект; иначе данные не изменяются).
+    /// Общая логика для рендеринга видео и страницы предпросмотра.
+    /// </summary>
+    public static string MergeRenderDimensions(string dataJson, int? width, int? height)
+    {
+        if (width is null && height is null) return dataJson;
+
+        System.Text.Json.Nodes.JsonNode? node = System.Text.Json.Nodes.JsonNode.Parse(
+            string.IsNullOrWhiteSpace(dataJson) ? "{}" : dataJson);
+        if (node is not System.Text.Json.Nodes.JsonObject obj) return dataJson;
+
+        if (width.HasValue) obj["__width"] = width.Value;
+        if (height.HasValue) obj["__height"] = height.Value;
+        return obj.ToJsonString();
     }
 
     public async ValueTask DisposeAsync()

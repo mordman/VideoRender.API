@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Scalar.AspNetCore;
 using VideoRender.Api.Contracts;
 using VideoRender.Api.Hubs;
 using VideoRender.Api.Services;
@@ -9,17 +10,37 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<RenderOptions>(builder.Configuration.GetSection(RenderOptions.SectionName));
 builder.Services.Configure<FfmpegEncoderOptions>(builder.Configuration.GetSection("Ffmpeg"));
 builder.Services.Configure<MinioOptions>(builder.Configuration.GetSection(MinioOptions.SectionName));
+builder.Services.Configure<TemplateStorageOptions>(builder.Configuration.GetSection(TemplateStorageOptions.SectionName));
 
-// ----- MVC / Swagger -----
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(options =>
+// ----- Хранилище шаблонов: Disk (wwwroot/templates) или Postgres -----
+string templateStorageProvider = builder.Configuration["Templates:Provider"] ?? "Disk";
+if (templateStorageProvider.Equals("Postgres", StringComparison.OrdinalIgnoreCase))
 {
-    options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    string connectionString = builder.Configuration["Templates:ConnectionString"]
+        ?? builder.Configuration.GetConnectionString("Templates")
+        ?? throw new InvalidOperationException("Templates:Provider=Postgres требует Templates:ConnectionString (или ConnectionStrings:Templates).");
+    builder.Services.AddSingleton<ITemplateStore>(new PostgresTemplateStore(connectionString));
+}
+else
+{
+    builder.Services.AddSingleton<ITemplateStore>(sp =>
     {
-        Title = "VideoRender.API",
-        Version = "v1",
-        Description = "Генерация MP4-видео из HTML+CSS+JS шаблонов: Playwright рендеринг, FFmpeg кодирование, MinIO хранение, SignalR прогресс и Webhooks."
+        IWebHostEnvironment env = sp.GetRequiredService<IWebHostEnvironment>();
+        string root = Path.Combine(env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), "templates");
+        return new DiskTemplateStore(root);
+    });
+}
+
+// ----- MVC / OpenAPI + Scalar -----
+builder.Services.AddControllers();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, context, cancellationToken) =>
+    {
+        document.Info.Title = "VideoRender.API";
+        document.Info.Version = "v1";
+        document.Info.Description = "Генерация MP4-видео из HTML+CSS+JS шаблонов: Playwright рендеринг, FFmpeg кодирование, MinIO хранение, SignalR прогресс и Webhooks.";
+        return Task.CompletedTask;
     });
 });
 
@@ -68,8 +89,8 @@ var app = builder.Build();
 // ----- Pipeline -----
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.MapOpenApi();               // /openapi/v1.json
+    app.MapScalarApiReference();    // /scalar/v1
 }
 
 app.UseDefaultFiles();       // /index.html

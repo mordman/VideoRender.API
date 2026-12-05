@@ -26,7 +26,9 @@ services:
   # Автоматическое создание бакета rendered-videos через minio/mc
   # ------------------------------------------------------------
   minio-init:
-    image: minio/mc:latest
+    # Репозиторий minio/mc удалён с Docker Hub; актуальный образ minio/minio
+    # содержит /usr/bin/mc, поэтому используем его.
+    image: minio/minio:latest
     container_name: videorender-minio-init
     depends_on:
       minio:
@@ -37,6 +39,28 @@ services:
       (mc mb --ignore-existing local/rendered-videos) &&
       mc anonymous set download local/rendered-videos &&
       echo 'Бакет rendered-videos готов (публичное чтение включено)'"
+
+  # ------------------------------------------------------------
+  # PostgreSQL — опциональное хранилище шаблонов (профиль postgres).
+  # Включение: TEMPLATES_PROVIDER=Postgres docker compose --profile postgres up -d
+  # ------------------------------------------------------------
+  postgres:
+    image: postgres:17-alpine
+    container_name: videorender-postgres
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: videorender
+      POSTGRES_PASSWORD: videorender
+      POSTGRES_DB: videorender
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U videorender -d videorender"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   # ------------------------------------------------------------
   # VideoRender.API (Web API + SignalR + рендер-воркер)
@@ -63,10 +87,15 @@ services:
       Minio__PublicBaseUrl: http://localhost:9000
       Render__FfmpegPath: ffmpeg
       Render__TempDirectory: /tmp/videorender
+      # Хранилище шаблонов: Disk (по умолчанию) или Postgres (профиль postgres).
+      Templates__Provider: ${TEMPLATES_PROVIDER:-Disk}
+      Templates__ConnectionString: ${TEMPLATES_CONNECTIONSTRING:-Host=postgres;Port=5432;Database=videorender;Username=videorender;Password=videorender}
     ports:
       - "5000:5000"
     volumes:
       - render-tmp:/tmp/videorender
+      # Шаблоны, созданные/изменённые через CRUD API, переживают пересоздание контейнера.
+      - templates-data:/app/wwwroot/templates
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
       interval: 15s
@@ -78,3 +107,5 @@ services:
 volumes:
   minio-data:
   render-tmp:
+  templates-data:
+  postgres-data:

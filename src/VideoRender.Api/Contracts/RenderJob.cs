@@ -20,6 +20,15 @@ public class RenderJob
     /// <summary>JSON-данные шаблона (передаются в window.initTemplate(data)).</summary>
     public string DataJson { get; init; } = "{}";
 
+    /// <summary>Ширина видео (null — Render:Width из конфигурации). Если задана, передаётся шаблону как __width.</summary>
+    public int? Width { get; init; }
+
+    /// <summary>Высота видео (null — Render:Height из конфигурации). Если задана, передаётся шаблону как __height.</summary>
+    public int? Height { get; init; }
+
+    /// <summary>Качество видео: low / medium / high (null — Ffmpeg:Crf из конфигурации).</summary>
+    public string? Quality { get; init; }
+
     /// <summary>URL вебхука (опционально).</summary>
     public string? WebhookUrl { get; init; }
 
@@ -28,6 +37,9 @@ public class RenderJob
 
     /// <summary>true — задачу выполняет синхронный эндпоинт и ждёт TaskCompletionSource.</summary>
     public bool IsSynchronous { get; init; }
+
+    /// <summary>true — задача генерирует HTML-страницу (page/async), а не видео.</summary>
+    public bool IsPageJob { get; init; }
 }
 
 /// <summary>

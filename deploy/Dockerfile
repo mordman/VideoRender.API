@@ -1,7 +1,7 @@
 # ============================================================
 # VideoRender.API — образ для запуска в docker-compose
 # ============================================================
-FROM mcr.microsoft.com/dotnet/sdk:8.0-jammy AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Копируем csproj и восстанавливаем пакеты отдельным слоем (кэш).
@@ -15,9 +15,9 @@ RUN dotnet publish "src/VideoRender.Api/VideoRender.Api.csproj" \
     /p:UseAppHost=false
 
 # ------------------------------------------------------------
-# Runtime: ASP.NET 8 + ffmpeg + шрифты + Playwright Chromium
+# Runtime: ASP.NET 10 + ffmpeg + шрифты + Playwright Chromium
 # ------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:8.0-jammy AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
 ENV ASPNETCORE_URLS=http://+:5000
@@ -34,11 +34,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
         tini \
+        libatomic1 \
         libnss3 \
         libnspr4 \
-        libatk1.0-0 \
-        libatk-bridge2.0-0 \
-        libcups2 \
+        libatk1.0-0t64 \
+        libatk-bridge2.0-0t64 \
+        libcups2t64 \
         libdrm2 \
         libxkbcommon0 \
         libxcomposite1 \
@@ -48,15 +49,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libgbm1 \
         libpango-1.0-0 \
         libcairo2 \
-        libasound2 \
+        libasound2t64 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/publish .
 
-# Игрок для Playwright: браузеры ставим через отдельный env-пакет.
+# Chromium ставим драйвером из publish-выхода (в runtime-образе нет SDK,
+# поэтому dotnet tool install недоступен): dotnet exec + runtimeconfig приложения.
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
-RUN dotnet tool install --global Microsoft.Playwright.CLI \
-    && /root/.dotnet/tools/playwright install chromium --with-deps \
+RUN dotnet exec --runtimeconfig /app/VideoRender.Api.runtimeconfig.json \
+        --depsfile /app/VideoRender.Api.deps.json \
+        /app/Microsoft.Playwright.dll install chromium --with-deps \
     && rm -rf /var/lib/apt/lists/*
 
 # Тестовые аудиодорожки: генерируем ffmpeg'ом прямо в образ,

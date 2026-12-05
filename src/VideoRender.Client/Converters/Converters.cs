@@ -53,6 +53,16 @@ public class InvertedBoolConverter : IValueConverter
         => value is not true;
 }
 
+/// <summary>HTML-строка -> HtmlWebViewSource для WebView (предпросмотр страницы рендера).</summary>
+public class StringToHtmlWebViewSourceConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => new HtmlWebViewSource { Html = value as string ?? string.Empty };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
 /// <summary>bool -> Brush; ConverterParameter: '#greenHex|#redHex'.</summary>
 public class BoolToBrushConverter : IValueConverter
 {

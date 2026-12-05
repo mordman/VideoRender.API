@@ -9,6 +9,7 @@
     <conv:BoolToStringConverter x:Key="BoolToStringConverter" />
     <conv:InvertedBoolConverter x:Key="InvertedBoolConverter" />
     <conv:BoolToBrushConverter x:Key="BoolToBrushConverter" />
+    <conv:StringToHtmlWebViewSourceConverter x:Key="HtmlSourceConverter" />
 
     <Style TargetType="Entry">
         <Setter Property="FontSize" Value="14" />

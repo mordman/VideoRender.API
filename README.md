@@ -1,6 +1,6 @@
 # VideoRender.API
 
-**Генерация MP4-видео со звуком из HTML+CSS+JS шаблонов** — полноценное решение на .NET 8:
+**Генерация MP4-видео со звуком из HTML+CSS+JS шаблонов** — полноценное решение на .NET 10:
 ASP.NET Core Web API с рендерингом через Playwright, кодированием FFmpeg, хранением в MinIO (S3),
 real-time прогрессом через SignalR, исходящими Webhooks (HMAC-SHA256) и кроссплатформенным
 тестовым клиентом на .NET MAUI.
@@ -24,6 +24,7 @@ MinIO (S3) ◀── FFmpeg (H.264 + AAC, .mp4) ◀─────────�
 - [Быстрый старт через Docker](#быстрый-старт-через-docker)
 - [Локальный запуск без Docker](#локальный-запуск-без-docker)
 - [Шаблоны видео](#шаблоны-видео)
+- [Хранение шаблонов](#хранение-шаблонов)
 - [API-контракты](#api-контракты)
 - [SignalR-хаб](#signalr-хаб)
 - [Webhook-контракт](#webhook-контракт)
@@ -35,12 +36,15 @@ MinIO (S3) ◀── FFmpeg (H.264 + AAC, .mp4) ◀─────────�
 
 ## Архитектура
 
+> Подробные диаграммы (Mermaid): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) —
+> компоненты, последовательности sync/async, жизненный цикл задачи, хранение шаблонов, развёртывание.
+
 ### Компоненты
 
 | Компонент | Технология | Назначение |
 |---|---|---|
-| **VideoRender.Api** | ASP.NET Core 8, C# | REST API, SignalR-хаб, очередь рендеринга, вебхуки |
-| **VideoRender.Client** | .NET MAUI 8 (MVVM) | Тестовый клиент: шаблоны, JSON-редактор, прогресс, плеер |
+| **VideoRender.Api** | ASP.NET Core 10, C# | REST API, SignalR-хаб, очередь рендеринга, вебхуки |
+| **VideoRender.Client** | .NET MAUI 10 (MVVM) | Тестовый клиент: шаблоны, JSON-редактор, прогресс, плеер |
 | **Рендеринг** | Microsoft.Playwright (Chromium headless) | Запись анимированного HTML в `.webm`; singleton `IBrowser`, изолированный `IBrowserContext` на каждый рендер |
 | **Кодирование** | FFmpeg (`Process`) | `.webm` → `.mp4` (H.264, `yuv420p`, `+faststart`) + наложение AAC-аудио |
 | **Хранилище** | MinIO (`Minio` NuGet) | Бакет `rendered-videos`, presigned/public URL |
@@ -80,20 +84,23 @@ VideoRender.API/
 ├── VideoRender.API.sln
 ├── .gitignore
 ├── README.md
+├── docs/
+│   └── ARCHITECTURE.md           # архитектура с Mermaid-диаграммами
 ├── .github/
 │   └── workflows/
 │       └── dotnet-ci.yml           # CI: restore → build → publish (Release)
 ├── deploy/
 │   ├── Dockerfile                  # API + ffmpeg + Playwright Chromium + генерация аудио
-│   └── docker-compose.yml          # API + MinIO + minio/mc (создание бакета)
+│   └── docker-compose.yml          # API + MinIO + init бакета (+ Postgres, профиль postgres)
 └── src/
-    ├── VideoRender.Api/            # ASP.NET Core Web API (.NET 8)
+    ├── VideoRender.Api/            # ASP.NET Core Web API (.NET 10)
     │   ├── Contracts/              # DTO и enum этапов
     │   ├── Controllers/            # Templates, Render, WebhookReceiver
     │   ├── Hubs/
     │   │   └── RenderHub.cs        # SignalR-хаб /hubs/render
     │   ├── Services/
-    │   │   ├── TemplatesProvider.cs    # каталог шаблонов (template-meta)
+    │   │   ├── TemplatesProvider.cs    # каталог шаблонов (template-meta) + CRUD
+    │   │   ├── TemplateStorage.cs      # ITemplateStore: Disk / PostgreSQL
     │   │   ├── HtmlVideoRenderer.cs    # Playwright → .webm
     │   │   ├── FfmpegEncoder.cs        # .webm → .mp4 (H.264/AAC)
     │   │   ├── VideoStorage.cs         # MinIO: upload + presigned URL
@@ -101,9 +108,9 @@ VideoRender.API/
     │   │   ├── WebhookNotifier.cs      # IWebhookNotifier: HMAC + retry
     │   │   └── WebhookSigner.cs        # HMAC-SHA256 утилита
     │   └── wwwroot/
-    │       ├── templates/          # 3 HTML-шаблона + *.sample.json
+    │       ├── templates/          # 6 HTML-шаблонов + *.sample.json
     │       └── audio/              # тестовые аудиодорожки (генерируются в Docker)
-    └── VideoRender.Client/         # .NET MAUI 8 (net8.0-android/ios/maccatalyst/windows)
+    └── VideoRender.Client/         # .NET MAUI 10 (net10.0-android/ios/maccatalyst/windows)
         ├── Models/                 # зеркальные контракты API
         ├── Services/               # VideoRenderApiClient (HttpClient)
         ├── ViewModels/             # MainViewModel (CommunityToolkit.Mvvm)
@@ -129,8 +136,11 @@ docker compose up --build
 Compose поднимает три сервиса:
 
 1. **minio** — S3-хранилище (API на `:9000`, веб-консоль на `:9001`, логин/пароль `minioadmin/minioadmin`);
-2. **minio-init** — one-shot контейнер `minio/mc`: создаёт бакет `rendered-videos` и включает публичное чтение;
-3. **videorender-api** — сам API на `http://localhost:5000` (Swagger: `/swagger`).
+2. **minio-init** — one-shot контейнер `minio/minio` (содержит `mc`; отдельный образ `minio/mc` удалён с Docker Hub): создаёт бакет `rendered-videos` и включает публичное чтение;
+3. **videorender-api** — сам API на `http://localhost:5000` (Scalar UI: `/scalar/v1`, OpenAPI-документ: `/openapi/v1.json`).
+
+Опционально: хранение шаблонов в PostgreSQL — `TEMPLATES_PROVIDER=Postgres docker compose --profile postgres up -d`
+(подробнее в разделе [Хранение шаблонов](#хранение-шаблонов)).
 
 Первый запуск занимает несколько минут (сборка образа, установка Chromium и ffmpeg).
 Готовность можно проверить:
@@ -211,7 +221,7 @@ curl -L -o happy-new-year.mp4 \
 
 ## Локальный запуск без Docker
 
-Требуется: .NET 8 SDK, ffmpeg в PATH, запущенный MinIO (или `docker run -p 9000:9000 minio/minio server /data`).
+Требуется: .NET 10 SDK, ffmpeg в PATH, запущенный MinIO (или `docker run -p 9000:9000 minio/minio server /data`).
 
 ```bash
 # 1. Аудио-дорожки (см. wwwroot/audio/README.md)
@@ -228,7 +238,7 @@ playwright install chromium
 dotnet run
 ```
 
-API поднимется на `http://localhost:5000` (Swagger на `/swagger`).
+API поднимется на `http://localhost:5000` (Scalar UI на `/scalar/v1`, доступен в окружении Development).
 
 ---
 
@@ -256,9 +266,62 @@ window.initTemplate(data)  // data — JSON из запроса (data / DataJson
 | **new_year** | simple | Ночной градиент, падающий снег на `<canvas>`, мерцающие звёзды, пульсирующая луна, каскадное появление заголовка/имени/текста/подписи |
 | **shampoo_promo** | medium | Split-screen, всплывающие пузырьки и блики, выезд карточки продукта (URL картинки **или** CSS-мокап флакона), анимированные бейджи преимуществ, оффер со скидкой |
 | **bank_report** | advanced | Тёмная тема + неоновые акценты, 3-сценовый JS-таймлайн: бегущие цифры оборота → анимированный топ-3 категорий трат → кольцо кэшбэка и статус клиента |
+| **stats_dashboard** | medium | Числа: анимированные счётчики KPI (easeOutCubic), дельты ▲/▼, прогресс-бары и столбчатая диаграмма с подсветкой максимума |
+| **text_showcase** | simple | Строки: каскадное появление заголовка по словам, абзац, цитата с автором, настраиваемый акцентный цвет |
+| **data_table** | advanced | Таблицы: универсальный рендер из `columns`/`rows`, каскад строк, мини-бары в числовых колонках, подсветка ТОП-строки и итоговая строка |
 
 Примеры входных данных: `src/VideoRender.Api/wwwroot/templates/*.sample.json`
 (эндпоинт `GET /api/templates` отдаёт их в поле `sampleData`).
+
+---
+
+## Хранение шаблонов
+
+Шаблоны можно хранить **на диске** (по умолчанию) или в **PostgreSQL**.
+Переключатель — настройка `Templates:Provider` (env: `Templates__Provider`).
+
+### Disk (по умолчанию)
+
+- Файлы: `src/VideoRender.Api/wwwroot/templates/{name}.html` + `{name}.sample.json`.
+- Метаданные — в HTML-комментарии `<!-- template-meta: ... -->` первой строки.
+- В Docker каталог смонтирован в volume **`templates-data`**: шаблоны, созданные через
+  CRUD API, переживают пересоздание контейнера.
+- Новые файлы, добавленные вручную, подхватываются при перезапуске API.
+
+### PostgreSQL
+
+- Таблица `templates (name TEXT PK, html TEXT, sample_json TEXT, updated_at TIMESTAMPTZ)`
+  создаётся автоматически при старте; при пустой БД встроенные шаблоны переносятся в неё.
+- Для рендеринга Playwright шаблоны материализуются в локальный кэш
+  `{ContentRoot}/templates-cache` (настройка `Templates:CacheDirectory`); кэш — производный,
+  источник истины — БД.
+- Подключение: `Templates:ConnectionString` (или `ConnectionStrings:Templates`), например
+  `Host=localhost;Port=5432;Database=videorender;Username=videorender;Password=videorender`.
+
+Запуск всего стека с PostgreSQL (опциональный сервис `postgres`, профиль `postgres`):
+
+```bash
+# Linux/macOS
+TEMPLATES_PROVIDER=Postgres docker compose --profile postgres up -d
+
+# Windows (cmd)
+set TEMPLATES_PROVIDER=Postgres&& docker compose --profile postgres up -d
+
+# Windows (PowerShell)
+$env:TEMPLATES_PROVIDER="Postgres"; docker compose --profile postgres up -d
+```
+
+Вернуться к дисковому хранению: `docker compose up -d` без профиля и без
+`TEMPLATES_PROVIDER` (шаблоны, созданные в БД, останутся в volume `postgres-data`).
+
+### Работа с шаблонами (CRUD API)
+
+- `GET /api/templates` — каталог; `GET /api/templates/{name}` — детали + полный HTML.
+- `POST /api/templates` — создать; `PUT /api/templates/{name}` — обновить;
+  `DELETE /api/templates/{name}` — удалить (подробности в разделе [API-контракты](#api-контракты)).
+- Созданный/обновлённый шаблон сразу доступен для рендеринга без перезапуска.
+- В MAUI-клиенте каталог загружается автоматически при подключении;
+  кнопка «⟳» рядом с выбором шаблона перечитывает его в любой момент.
 
 ---
 
@@ -268,7 +331,7 @@ window.initTemplate(data)  // data — JSON из запроса (data / DataJson
 
 ```json
 {
-  "count": 3,
+  "count": 6,
   "templates": [
     {
       "name": "new_year",
@@ -285,9 +348,25 @@ window.initTemplate(data)  // data — JSON из запроса (data / DataJson
 }
 ```
 
+### CRUD шаблонов
+
+| Метод | Маршрут | Описание |
+|---|---|---|
+| `GET` | `/api/templates/{name}` | Детали шаблона: метаданные + `sampleData` + полный `html` |
+| `POST` | `/api/templates` | Создать шаблон (201; 409 — имя занято, 400 — ошибка валидации) |
+| `PUT` | `/api/templates/{name}` | Обновить метаданные, HTML и sample (200; 404 — не найден) |
+| `DELETE` | `/api/templates/{name}` | Удалить шаблон и его sample-файл (204; 404) |
+
+Тело POST/PUT: `{ "name"?, "title", "description"?, "complexity"?, "defaultDurationSeconds"?,
+"minDurationSeconds"?, "maxDurationSeconds"?, "html", "sampleData"? }`.
+Имя: строчные латинские буквы, цифры, `_`, `-` (до 64 символов). HTML — самодостаточный 1280×720
+с контрактом `window.initTemplate(data)`; строка `template-meta` генерируется из метаданных автоматически.
+Созданный шаблон сразу доступен для рендеринга без перезапуска. В Docker шаблоны хранятся
+в volume `templates-data` и переживают пересоздание контейнера.
+
 ### POST /api/render/sync
 
-Тело: `{ "templateName", "durationSeconds"?, "audioFileName"?, "data" }` —
+Тело: `{ "templateName", "durationSeconds"?, "audioFileName"?, "width"?, "height"?, "quality"?, "data" }` —
 рендер выполняется в рамках запроса. Ответ 200:
 
 ```json
@@ -298,10 +377,64 @@ window.initTemplate(data)  // data — JSON из запроса (data / DataJson
 `?asFile=true` — 302-редирект на presigned URL файла в MinIO.
 Ошибки рендеринга → `500` с `ProblemDetails.detail`.
 
+**Опциональные параметры видео** (принимаются sync/async; в page `width`/`height` внедряются в данные):
+
+| Параметр | Тип | По умолчанию | Описание |
+|---|---|---|---|
+| `width` | int | 1280 (`Render:Width`) | Ширина видео в пикселях; чётное, 16–4096 |
+| `height` | int | 720 (`Render:Height`) | Высота видео в пикселях; чётное, 16–4096 |
+| `quality` | string | `Ffmpeg:Crf` (20) | `low` → CRF 28, `medium` → CRF 23, `high` → CRF 18 |
+
+Если `width`/`height` заданы, они передаются шаблону в данных как `__width`/`__height`
+(корень `data` должен быть JSON-объектом) — шаблон может адаптировать вёрстку под размер.
+Чётность обязательна из-за пиксельного формата `yuv420p`. Некорректные значения → `400`.
+
+### POST /api/render/page
+
+Возвращает **HTML-страницу, на которой основан рендер**, вместо видео: шаблон + внедрённые
+данные (`window.__renderData`), без Playwright/FFmpeg/MinIO. Тело запроса совпадает с
+`POST /api/render/sync` (`durationSeconds`/`quality` принимаются, но на страницу не влияют).
+
+```json
+{ "templateName": "new_year", "audioFileName": "ambient_sine_440.mp3",
+  "data": { "recipientName": "Команда" } }
+```
+
+Ответ `200` — JSON-конверт, как у sync: `{ "templateName", "status": "Completed", "stage",
+"progressPercent": 100, "html", "pageSizeBytes", "renderTimeMs" }`. Поле `html` — полная страница
+с инъекцией `<script>window.__renderData = JSON.parse(...)</script>` сразу после `<head>`
+(та же семантика, что при рендеринге видео). Заданные `width`/`height` внедряются в данные
+шаблона как `__width`/`__height`. При `?asFile=true` возвращается сам HTML
+(`text/html`) — его можно открыть в браузере или сохранить как `.html`. `400` — неизвестный
+шаблон или аудиофайл.
+
+**Встроенный звук**: если задан `audioFileName`, аудио встраивается прямо в страницу как
+base64 data URI (`<audio autoplay loop controls>` перед `</body>`) — страница остаётся
+самодостаточной и звучит без внешних файлов. Из-за политики autoplay браузеров элемент
+имеет controls и повторяет попытку запуска по первому клику. В MAUI-клиенте кнопка
+«📄 Страница» показывает эту страницу во встроенном WebView (предпросмотр без генерации видео).
+
+### POST /api/render/page/async
+
+Асинхронный вариант генерации страницы — полная аналогия с `POST /api/render/async`:
+тело совпадает с `POST /api/render/page` (+ `webhookUrl`?/`webhookSecret`?), задача ставится
+в `Channel<RenderJob>`, немедленный ответ `202 Accepted`:
+
+```json
+{ "jobId": "…", "status": "Queued",
+  "signalRHubUrl": "http://localhost:5000/hubs/render",
+  "statusUrl": "/api/render/status/…" }
+```
+
+Готовый HTML возвращается в поле **`pageHtml`** ответа `GET /api/render/status/{jobId}`
+(стадии: `Queued` → `Completed` | `Failed`). Финальное событие `RenderCompleted` рассылается
+в SignalR-группу `job-{jobId}` (`videoUrl = null`); при заданном `webhookUrl` отправляется
+вебхук с HMAC-SHA256 подписью. Звук и размеры встраиваются так же, как в синхронном варианте.
+
 ### POST /api/render/async
 
-Тело: `{ "templateName", "durationSeconds"?, "audioFileName"?, "data",
-"webhookUrl"?, "webhookSecret"? }` — задача ставится в `Channel<RenderJob>`,
+Тело: `{ "templateName", "durationSeconds"?, "audioFileName"?, "width"?, "height"?, "quality"?,
+"data", "webhookUrl"?, "webhookSecret"? }` — задача ставится в `Channel<RenderJob>`,
 немедленный ответ `202 Accepted`:
 
 ```json
@@ -314,9 +447,11 @@ window.initTemplate(data)  // data — JSON из запроса (data / DataJson
 
 ```json
 { "jobId": "…", "status": "RenderingHtml", "stage": "RenderingHtml",
-  "progressPercent": 34, "videoUrl": null, "fileSizeBytes": null,
+  "progressPercent": 34, "videoUrl": null, "pageHtml": null, "fileSizeBytes": null,
   "renderTimeMs": null, "error": null, "objectKey": null }
 ```
+
+Для page-задач (`POST /api/render/page/async`) в `pageHtml` возвращается готовый HTML страницы.
 
 Стадии: `Queued` → `RenderingHtml` → `EncodingAudio` → `UploadingS3` → `Completed` | `Failed`.
 
@@ -411,7 +546,9 @@ API сам примет свой вебхук и покажет его чере�
 `src/VideoRender.Client` — кроссплатформенное приложение (Android / iOS / MacCatalyst / Windows):
 
 - **Подключение**: поле Base URL (по умолчанию `http://localhost:5000`) + индикатор
-  `Connected` / `Disconnected` (SignalR `WithAutomaticReconnect`).
+  `Connected` / `Disconnected` (SignalR `WithAutomaticReconnect`). При подключении каталог
+  шаблонов загружается автоматически; повторное подключение корректно освобождает старое
+  соединение, а кнопка «⟳» перечитывает шаблоны без переподключения.
 - **Настройка задачи**: `Picker` шаблонов из `GET /api/templates` c автоподстановкой
   `sampleData` в JSON-редактор (моноширинный `Editor`) и дефолтной длительности;
   слайдер длительности, выбор аудиодорожки, поля Webhook URL / Secret.
@@ -421,13 +558,15 @@ API сам примет свой вебхук и покажет его чере�
   (поллинг `/api/render/status` остаётся fallback'ом).
 - **Просмотр**: `MediaElement` автоматически играет `videoUrl`; кнопки «Открыть в браузере»
   и «Копировать ссылку»; журнал последних 30 сгенерированных роликов.
+- **Предпросмотр страницы**: кнопка «📄 Страница» запрашивает `POST /api/render/page`
+  и показывает HTML-страницу (основу видео) во WebView — без рендеринга; закрывается кнопкой «✕».
 
 Сборка (нужны соответствующие workload'ы и SDK платформ):
 
 ```bash
 dotnet workload install maui        # android / maccatalyst
-dotnet build -t:Run -f net8.0-android src/VideoRender.Client   # Android
-# Windows: dotnet build -t:Run -f net8.0-windows10.0.19041.0 src/VideoRender.Client
+dotnet build -t:Run -f net10.0-android src/VideoRender.Client   # Android
+# Windows: dotnet build -t:Run -f net10.0-windows10.0.19041.0 src/VideoRender.Client
 ```
 
 > Для Android-эмулятора `localhost` указывает на само устройство — используйте
@@ -447,6 +586,7 @@ dotnet build -t:Run -f net8.0-android src/VideoRender.Client   # Android
 | `Render:FfmpegPath` | `ffmpeg` | Путь к ffmpeg |
 | `Render:RenderTimeoutSeconds` | 300 | Таймаут задачи |
 | `Render:MaxConcurrentRenders` | 2 | Размер `SemaphoreSlim` |
+| `Render:JobRetentionMinutes` | 60 | Сколько минут хранить завершённые задачи в реестре состояний |
 | `Render:TempDirectory` | `%TEMP%/videorender` | Временные `.webm`/`.mp4` |
 | `Ffmpeg:Preset` / `Ffmpeg:Crf` | veryfast / 20 | Качество x264 |
 | `Minio:Endpoint` | `localhost:9000` | S3 endpoint |
@@ -454,6 +594,9 @@ dotnet build -t:Run -f net8.0-android src/VideoRender.Client   # Android
 | `Minio:PresignExpiryMinutes` | 120 | Срок presigned URL |
 | `Minio:PublicBaseUrl` | `http://localhost:9000` | База публичных ссылок |
 | `Webhook:TestSecret` | `test-webhook-secret` | Секрет тестового приёмника |
+| `Templates:Provider` | `Disk` | Хранилище шаблонов: `Disk` или `Postgres` |
+| `Templates:ConnectionString` | — | Строка подключения PostgreSQL (или `ConnectionStrings:Templates`) |
+| `Templates:CacheDirectory` | `templates-cache` | Локальный кэш шаблонов для Postgres (относительно ContentRoot) |
 
 ---
 

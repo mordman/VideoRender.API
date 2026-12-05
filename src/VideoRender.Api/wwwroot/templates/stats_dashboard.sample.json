@@ -1,0 +1,15 @@
+{
+  "title": "Ключевые показатели",
+  "subtitle": "Итоги недели · 2026",
+  "metrics": [
+    { "label": "Выручка", "value": 1248500, "suffix": " ₽", "delta": 12.4, "progress": 78 },
+    { "label": "Новые клиенты", "value": 342, "delta": 8.1, "progress": 64 },
+    { "label": "Конверсия", "value": 4.7, "decimals": 1, "suffix": " %", "delta": -0.6, "progress": 47 },
+    { "label": "Средний чек", "value": 3650, "suffix": " ₽", "delta": 3.2, "progress": 82 }
+  ],
+  "chart": {
+    "label": "Выручка по дням, тыс. ₽",
+    "values": [42, 68, 55, 90, 74, 100, 86],
+    "labels": ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+  }
+}

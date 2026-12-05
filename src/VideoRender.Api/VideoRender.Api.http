@@ -1,6 +1,144 @@
-@VideoRender.Api_HostAddress = http://localhost:5059
+@VideoRender.Api_HostAddress = http://localhost:5000
 
-GET {{VideoRender.Api_HostAddress}}/weatherforecast/
+GET {{VideoRender.Api_HostAddress}}/health
+Accept: application/json
+
+###
+
+GET {{VideoRender.Api_HostAddress}}/api/templates
+Accept: application/json
+
+###
+
+GET {{VideoRender.Api_HostAddress}}/api/templates/data_table
+Accept: application/json
+
+###
+
+POST {{VideoRender.Api_HostAddress}}/api/templates
+Content-Type: application/json
+
+{
+  "name": "my_template",
+  "title": "Мой шаблон",
+  "description": "Создан через CRUD API",
+  "complexity": "simple",
+  "defaultDurationSeconds": 8,
+  "minDurationSeconds": 5,
+  "maxDurationSeconds": 30,
+  "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>html,body{width:1280px;height:720px;margin:0;overflow:hidden;background:#123;color:#fff;font-family:sans-serif}#t{position:absolute;top:320px;width:100%;text-align:center;font-size:64px}</style></head><body><div id=\"t\">Привет!</div><script>window.initTemplate=function(d){if(d&&d.text)document.getElementById('t').textContent=d.text;};window.initTemplate(window.__renderData||{});</script></body></html>",
+  "sampleData": { "text": "Привет!" }
+}
+
+###
+
+PUT {{VideoRender.Api_HostAddress}}/api/templates/my_template
+Content-Type: application/json
+
+{
+  "title": "Мой шаблон v2",
+  "description": "Обновлён через CRUD API",
+  "complexity": "simple",
+  "defaultDurationSeconds": 8,
+  "minDurationSeconds": 5,
+  "maxDurationSeconds": 30,
+  "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>html,body{width:1280px;height:720px;margin:0;overflow:hidden;background:#321;color:#fff;font-family:sans-serif}#t{position:absolute;top:320px;width:100%;text-align:center;font-size:64px}</style></head><body><div id=\"t\">Пока!</div><script>window.initTemplate=function(d){if(d&&d.text)document.getElementById('t').textContent=d.text;};window.initTemplate(window.__renderData||{});</script></body></html>",
+  "sampleData": { "text": "Пока!" }
+}
+
+###
+
+DELETE {{VideoRender.Api_HostAddress}}/api/templates/my_template
+
+###
+
+POST {{VideoRender.Api_HostAddress}}/api/render/sync
+Content-Type: application/json
+
+{
+  "templateName": "new_year",
+  "durationSeconds": 8,
+  "width": 1280,
+  "height": 720,
+  "quality": "high",
+  "audioFileName": "ambient_sine_440.mp3",
+  "data": {
+    "title": "С Новым",
+    "year": "2027",
+    "recipientName": "Команда VideoRender!",
+    "message": "Пусть новый год принесёт отличные релизы и зелёный CI!",
+    "signature": "Ваш VideoRender.API"
+  }
+}
+
+###
+
+POST {{VideoRender.Api_HostAddress}}/api/render/page
+Content-Type: application/json
+
+{
+  "templateName": "new_year",
+  "durationSeconds": 10,
+  "audioFileName": "ambient_sine_440.mp3",
+  "data": { "recipientName": "Команда VideoRender!" }
+}
+
+###
+
+# Тот же запрос, но ответ — сам HTML (text/html), а не JSON-конверт
+POST {{VideoRender.Api_HostAddress}}/api/render/page?asFile=true
+Content-Type: application/json
+
+{
+  "templateName": "new_year",
+  "data": { "recipientName": "Команда VideoRender!" }
+}
+
+###
+
+# Страница со встроенным звуком (base64 data URI, autoplay/loop/controls)
+POST {{VideoRender.Api_HostAddress}}/api/render/page
+Content-Type: application/json
+
+{
+  "templateName": "new_year",
+  "audioFileName": "ambient_sine_440.mp3",
+  "width": 1280,
+  "height": 720,
+  "data": { "recipientName": "Команда VideoRender!" }
+}
+
+###
+
+# Асинхронная генерация страницы: 202 + jobId, готовый HTML — в status.pageHtml
+POST {{VideoRender.Api_HostAddress}}/api/render/page/async
+Content-Type: application/json
+
+{
+  "templateName": "new_year",
+  "audioFileName": "chime_slide_220.mp3",
+  "data": { "recipientName": "Команда VideoRender!" },
+  "webhookUrl": "http://localhost:5000/api/webhook-receiver",
+  "webhookSecret": "test-webhook-secret"
+}
+
+###
+
+POST {{VideoRender.Api_HostAddress}}/api/render/async
+Content-Type: application/json
+
+{
+  "templateName": "bank_report",
+  "durationSeconds": 15,
+  "audioFileName": "chime_slide_220.mp3",
+  "data": { "clientName": "Александр", "turnover": { "amount": 1248500 } },
+  "webhookUrl": "http://localhost:5000/api/webhook-receiver",
+  "webhookSecret": "test-webhook-secret"
+}
+
+###
+
+GET {{VideoRender.Api_HostAddress}}/api/webhook-receiver
 Accept: application/json
 
 ###
