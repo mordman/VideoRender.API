@@ -74,6 +74,30 @@
                                     ItemsSource="{Binding AudioTracks}"
                                     SelectedItem="{Binding SelectedAudioTrack}" />
                         </Grid>
+
+                        <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="10">
+                            <Label Text="Ширина:" VerticalOptions="Center" />
+                            <Entry Grid.Column="1"
+                                   Text="{Binding VideoWidth}"
+                                   Keyboard="Numeric"
+                                   Placeholder="1280"
+                                   ToolTipProperties.Text="Ширина видео: чётное, 16–4096" />
+                            <Label Grid.Column="2" Text="Высота:" VerticalOptions="Center" />
+                            <Entry Grid.Column="3"
+                                   Text="{Binding VideoHeight}"
+                                   Keyboard="Numeric"
+                                   Placeholder="720"
+                                   ToolTipProperties.Text="Высота видео: чётное, 16–4096" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <Label Text="Качество видео:" VerticalOptions="Center" />
+                            <Picker Grid.Column="1"
+                                    Title="Качество"
+                                    ItemsSource="{Binding QualityOptions}"
+                                    SelectedItem="{Binding SelectedQuality}"
+                                    ToolTipProperties.Text="low / medium / high; по умолчанию — настройка сервера (Ffmpeg:Crf)" />
+                        </Grid>
                     </VerticalStackLayout>
                 </Border>
 
@@ -169,15 +193,23 @@
                         StrokeThickness="1" Padding="12" StrokeShape="RoundRectangle 12">
                     <VerticalStackLayout Spacing="8">
                         <Label Text="Журнал сгенерированных роликов" FontAttributes="Bold" FontSize="15" />
-                        <CollectionView ItemsSource="{Binding VideoLog}"
+                        <CollectionView x:Name="VideoJournal"
+                                        ItemsSource="{Binding VideoLog}"
                                         SelectionMode="Single"
                                         SelectedItem="{Binding SelectedLogEntry}"
                                         HeightRequest="160">
                             <CollectionView.ItemTemplate>
                                 <DataTemplate x:DataType="models:VideoLogEntry">
-                                    <Grid Padding="8,6" ColumnDefinitions="*,Auto">
-                                        <Label Grid.Column="0" Text="{Binding Display}" FontSize="13" LineBreakMode="TailTruncation" />
-                                        <Label Grid.Column="1" Text="видео ▸" TextColor="#512BD4" FontSize="12" />
+                                    <Grid Padding="8,6" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                        <Label Grid.Column="0" Text="{Binding Display}" FontSize="13" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="видео ▸" TextColor="#512BD4" FontSize="12" VerticalOptions="Center" />
+                                        <Button Grid.Column="2" Text="⬇"
+                                                FontSize="14" Padding="0"
+                                                HeightRequest="30" WidthRequest="36"
+                                                BackgroundColor="Transparent" TextColor="#512BD4"
+                                                Command="{Binding Source={x:Reference VideoJournal}, Path=BindingContext.DownloadVideoCommand}"
+                                                CommandParameter="{Binding .}"
+                                                ToolTipProperties.Text="Скачать видео" />
                                     </Grid>
                                 </DataTemplate>
                             </CollectionView.ItemTemplate>

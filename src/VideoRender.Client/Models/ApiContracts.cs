@@ -79,12 +79,18 @@ public class RenderAsyncAcceptedResponse
     public string StatusUrl { get; set; } = string.Empty;
 }
 
-/// <summary>Запрос на рендер (тело POST /api/render/sync и /api/render/async).</summary>
+/// <summary>Запрос на рендер (тело POST /api/render/sync, /api/render/async и /api/render/page).</summary>
 public class RenderRequest
 {
     public string TemplateName { get; set; } = string.Empty;
     public int DurationSeconds { get; set; }
     public string? AudioFileName { get; set; }
+    /// <summary>Ширина видео (чётное, 16–4096); передаётся шаблону как __width.</summary>
+    public int? Width { get; set; }
+    /// <summary>Высота видео (чётное, 16–4096); передаётся шаблону как __height.</summary>
+    public int? Height { get; set; }
+    /// <summary>Качество видео: low / medium / high; null — настройка сервера.</summary>
+    public string? Quality { get; set; }
     public string DataJson { get; set; } = "{}";
     public string? WebhookUrl { get; set; }
     public string? WebhookSecret { get; set; }

@@ -54,6 +54,9 @@ public class VideoRenderApiClient : IDisposable
             templateName = request.TemplateName,
             durationSeconds = request.DurationSeconds,
             audioFileName = request.AudioFileName,
+            width = request.Width,
+            height = request.Height,
+            quality = request.Quality,
             data = JsonSerializer.Deserialize<JsonElement>(string.IsNullOrWhiteSpace(request.DataJson) ? "{}" : request.DataJson)
         };
         using var response = await _http.PostAsJsonAsync(RequestUrl("/api/render/sync"), payload, Json, ct);
@@ -69,6 +72,9 @@ public class VideoRenderApiClient : IDisposable
             templateName = request.TemplateName,
             durationSeconds = request.DurationSeconds,
             audioFileName = request.AudioFileName,
+            width = request.Width,
+            height = request.Height,
+            quality = request.Quality,
             data = JsonSerializer.Deserialize<JsonElement>(string.IsNullOrWhiteSpace(request.DataJson) ? "{}" : request.DataJson),
             webhookUrl = request.WebhookUrl,
             webhookSecret = request.WebhookSecret
@@ -98,12 +104,26 @@ public class VideoRenderApiClient : IDisposable
             templateName = request.TemplateName,
             durationSeconds = request.DurationSeconds,
             audioFileName = request.AudioFileName,
+            width = request.Width,
+            height = request.Height,
+            quality = request.Quality,
             data = JsonSerializer.Deserialize<JsonElement>(string.IsNullOrWhiteSpace(request.DataJson) ? "{}" : request.DataJson)
         };
         using var response = await _http.PostAsJsonAsync(RequestUrl("/api/render/page"), payload, Json, ct);
         response.EnsureSuccessStatusCode();
         RenderPageResponse? result = await response.Content.ReadFromJsonAsync<RenderPageResponse>(Json, ct);
         return result?.Html ?? string.Empty;
+    }
+
+    /// <summary>Скачивает видео по публичному URL в память (ролики небольшие, до нескольких МБ).</summary>
+    public async Task<Stream> DownloadVideoAsync(string videoUrl, CancellationToken ct = default)
+    {
+        using var response = await _http.GetAsync(videoUrl, ct);
+        response.EnsureSuccessStatusCode();
+        var buffer = new MemoryStream();
+        await response.Content.CopyToAsync(buffer, ct);
+        buffer.Position = 0;
+        return buffer;
     }
 
     public void Dispose()

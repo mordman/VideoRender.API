@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<!-- template-meta: title=Демо __renderData и размеров; description=Демонстрация контракта шаблона: чтение window.__renderData, адаптация вёрстки под __width/__height, масштабирование и перестроение сетки (ландшафт/портрет); complexity=medium; defaultDuration=10; minDuration=5; maxDuration=30 -->
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Демо __renderData</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+    :root { --w: 1280; --h: 720; --scale: 1; --accent: #22d3ee; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); overflow: hidden; }
+    body {
+        font-family: 'Inter', 'Segoe UI', sans-serif;
+        background: radial-gradient(120% 90% at 85% -10%, #14213d 0%, #0b1220 60%) , #0b1220;
+        color: #e6edf7; position: relative;
+    }
+    .orb {
+        position: absolute; border-radius: 50%; filter: blur(90px); opacity: .22;
+        width: calc(420px * var(--scale)); height: calc(420px * var(--scale));
+        background: var(--accent); top: calc(-120px * var(--scale)); right: calc(-80px * var(--scale));
+        animation: drift 11s ease-in-out infinite alternate;
+    }
+    @keyframes drift { from { transform: translate(0,0) scale(1); } to { transform: translate(calc(-50px * var(--scale)), calc(40px * var(--scale))) scale(1.15); } }
+
+    .wrap {
+        position: relative; z-index: 2; height: 100%;
+        padding: calc(30px * var(--scale));
+        display: flex; flex-direction: column; gap: calc(14px * var(--scale));
+    }
+    header { opacity: 0; animation: fadeIn .7s ease-out .15s forwards; }
+    h1 { font-size: calc(32px * var(--scale)); font-weight: 800; letter-spacing: -.4px; }
+    h1 .mono { font-family: 'JetBrains Mono', monospace; color: var(--accent); }
+    .subtitle { margin-top: calc(4px * var(--scale)); font-size: calc(16px * var(--scale)); color: #8fa3c8; }
+    @keyframes fadeIn { to { opacity: 1; } }
+
+    .badges { display: flex; flex-wrap: wrap; gap: calc(10px * var(--scale)); }
+    .badge {
+        font-family: 'JetBrains Mono', monospace; font-size: calc(14px * var(--scale));
+        padding: calc(6px * var(--scale)) calc(12px * var(--scale));
+        border-radius: calc(20px * var(--scale));
+        border: 1px solid rgba(110,150,255,.25); background: rgba(30,45,80,.6);
+        opacity: 0; transform: translateY(calc(12px * var(--scale)));
+        animation: riseIn .55s cubic-bezier(.16,.84,.32,1.1) forwards;
+    }
+    .badge b { color: var(--accent); font-weight: 700; }
+    .badge.live { border-color: var(--accent); }
+    .badge.live::before { content: '●'; color: #34d399; margin-right: calc(6px * var(--scale)); animation: blink 1.6s ease-in-out infinite; }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+    @keyframes riseIn { to { opacity: 1; transform: translateY(0); } }
+
+    .cols { display: grid; grid-template-columns: 1.15fr 1fr; gap: calc(14px * var(--scale)); flex: 1; min-height: 0; }
+    body.portrait .cols { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .left, .right { display: flex; flex-direction: column; gap: calc(14px * var(--scale)); min-height: 0; }
+
+    .panel {
+        background: linear-gradient(165deg, rgba(30,45,80,.75), rgba(16,26,48,.9));
+        border: 1px solid rgba(110,150,255,.18); border-radius: calc(14px * var(--scale));
+        padding: calc(14px * var(--scale)) calc(16px * var(--scale));
+        opacity: 0; animation: fadeIn .7s ease-out forwards;
+        display: flex; flex-direction: column; min-height: 0;
+    }
+    .panel-title {
+        font-size: calc(13px * var(--scale)); font-weight: 600; text-transform: uppercase;
+        letter-spacing: 1.2px; color: #7f96c4; margin-bottom: calc(8px * var(--scale));
+    }
+    .panel-title .hint { color: var(--accent); text-transform: none; letter-spacing: 0; }
+    pre {
+        font-family: 'JetBrains Mono', 'Consolas', monospace;
+        font-size: calc(13px * var(--scale)); line-height: 1.55; color: #c9d6f2;
+        white-space: pre; overflow: hidden;
+    }
+    .code-panel { animation-delay: .5s; }
+    .code-panel .kw { color: #c084fc; }
+    .code-panel .fn { color: #60a5fa; }
+    .code-panel .cm { color: #5c7092; }
+    .code-panel .num { color: #fbbf24; }
+    .cursor { display: inline-block; width: calc(8px * var(--scale)); height: calc(15px * var(--scale)); background: var(--accent); vertical-align: -2px; animation: blink 1.1s steps(1) infinite; }
+    .json-panel { flex: 1; animation-delay: .75s; }
+    .json-panel pre { color: #a7f3d0; }
+
+    .demo-panel { flex: 1; animation-delay: .9s; }
+    .tiles { display: flex; gap: calc(12px * var(--scale)); flex: 1; min-height: 0; }
+    body.portrait .tiles, body.narrow .tiles { flex-direction: column; }
+    .tile {
+        flex: 1; border-radius: calc(12px * var(--scale));
+        border: 1px solid rgba(110,150,255,.22); background: rgba(18,30,56,.8);
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: calc(6px * var(--scale)); padding: calc(10px * var(--scale));
+        opacity: 0; transform: scale(.85);
+        animation: popIn .6s cubic-bezier(.16,.84,.32,1.2) forwards;
+    }
+    @keyframes popIn { to { opacity: 1; transform: scale(1); } }
+    .tile .value { font-family: 'JetBrains Mono', monospace; font-size: calc(20px * var(--scale)); font-weight: 700; color: var(--accent); }
+    .tile .label { font-size: calc(13px * var(--scale)); color: #93a7cd; }
+    .scalebar { margin-top: calc(12px * var(--scale)); height: calc(8px * var(--scale)); border-radius: calc(4px * var(--scale)); background: rgba(120,150,220,.15); overflow: hidden; }
+    .scalefill { height: 100%; width: 0; border-radius: calc(4px * var(--scale)); background: linear-gradient(90deg, #3b82f6, var(--accent)); transition: width 1.4s cubic-bezier(.2,.7,.3,1); }
+    .scalelabel { margin-top: calc(6px * var(--scale)); font-family: 'JetBrains Mono', monospace; font-size: calc(13px * var(--scale)); color: #7f96c4; }
+
+    footer { font-size: calc(13px * var(--scale)); color: #5c7092; opacity: 0; animation: fadeIn .8s ease-out 1.4s forwards; }
+    footer .mono { font-family: 'JetBrains Mono', monospace; color: #8fa3c8; }
+</style>
+</head>
+<body>
+    <div class="orb"></div>
+    <div class="wrap">
+        <header>
+            <h1 id="title"><span class="mono">window.__renderData</span> → шаблон</h1>
+            <div class="subtitle" id="subtitle">Демонстрация контракта: данные, __width и __height</div>
+        </header>
+
+        <div class="badges" id="badges"></div>
+
+        <div class="cols">
+            <div class="left">
+                <div class="panel code-panel">
+                    <div class="panel-title">Контракт шаблона</div>
+                    <pre><span class="kw">window</span>.<span class="fn">initTemplate</span> = <span class="kw">function</span> (data) {
+  <span class="kw">var</span> w = data.<span class="num">__width</span>  || <span class="num">1280</span>;
+  <span class="kw">var</span> h = data.<span class="num">__height</span> || <span class="num">720</span>;
+  <span class="fn">applyLayout</span>(w, h);  <span class="cm">// перестроение под размер</span>
+  <span class="fn">render</span>(data);       <span class="cm">// контент из __renderData</span>
+};
+<span class="cm">// автозапуск при загрузке страницы:</span>
+<span class="kw">window</span>.<span class="fn">initTemplate</span>(<span class="kw">window</span>.<span class="num">__renderData</span> || {});<span class="cursor"></span></pre>
+                </div>
+                <div class="panel json-panel">
+                    <div class="panel-title">Полученные данные <span class="hint" id="keysCount"></span></div>
+                    <pre id="json">{}</pre>
+                </div>
+            </div>
+            <div class="right">
+                <div class="panel demo-panel">
+                    <div class="panel-title">Адаптивная сетка <span class="hint" id="ratio"></span></div>
+                    <div class="tiles" id="tiles"></div>
+                    <div class="scalebar"><div class="scalefill" id="scalefill"></div></div>
+                    <div class="scalelabel" id="scalelabel"></div>
+                </div>
+            </div>
+        </div>
+
+        <footer id="footnote">Передайте <span class="mono">width</span> / <span class="mono">height</span> в <span class="mono">POST /api/render/sync</span> или <span class="mono">/api/render/page</span> — шаблон получит их как <span class="mono">__width</span> / <span class="mono">__height</span> и перестроится.</footer>
+    </div>
+
+<script>
+    // ===== Единый контракт шаблона: window.initTemplate(data) =====
+    // Данные приходят из window.__renderData (инжект API до запуска скриптов).
+    // Если запрос содержал width/height, API добавляет их в data как __width/__height.
+    window.initTemplate = function (data) {
+        data = data || {};
+        try {
+            var w = clamp(Number(data.__width) || 1280, 16, 4096);
+            var h = clamp(Number(data.__height) || 720, 16, 4096);
+            var scale = Math.min(w / 1280, h / 720);
+
+            // 1) Размеры сцены и масштаб типографики/отступов.
+            var root = document.documentElement;
+            root.style.setProperty('--w', w);
+            root.style.setProperty('--h', h);
+            root.style.setProperty('--scale', scale.toFixed(4));
+            if (data.accent) root.style.setProperty('--accent', data.accent);
+
+            // 2) Перестроение сетки: портрет — одна колонка, узкий ландшафт — плитка столбиком.
+            document.body.classList.toggle('portrait', h > w);
+            document.body.classList.toggle('narrow', w / h < 1.4);
+
+            if (data.title) document.getElementById('title').textContent = data.title;
+            if (data.subtitle) document.getElementById('subtitle').textContent = data.subtitle;
+            if (data.footnote) document.getElementById('footnote').textContent = data.footnote;
+
+            renderBadges(w, h, scale, data);
+            renderJson(data);
+            renderTiles(data, w, h);
+
+            document.getElementById('ratio').textContent =
+                (h > w ? 'портрет' : 'ландшафт') + ' ' + w + '×' + h;
+            document.getElementById('scalelabel').textContent =
+                'scale = min(' + w + '/1280, ' + h + '/720) = ×' + scale.toFixed(2);
+            setTimeout(function () {
+                document.getElementById('scalefill').style.width =
+                    Math.round(Math.min(scale, 2) / 2 * 100) + '%';
+            }, 1200);
+        } catch (e) { /* шаблон остаётся с дефолтными значениями */ }
+    };
+
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    function renderBadges(w, h, scale, data) {
+        var host = document.getElementById('badges');
+        host.innerHTML = '';
+        var items = [
+            { text: '__width: <b>' + w + '</b>' },
+            { text: '__height: <b>' + h + '</b>' },
+            { text: 'viewport: <b>' + window.innerWidth + '×' + window.innerHeight + '</b>', live: true },
+            { text: 'scale: <b>×' + scale.toFixed(2) + '</b>' },
+            { text: 'ключей в data: <b>' + Object.keys(data).length + '</b>' }
+        ];
+        items.forEach(function (item, i) {
+            var badge = document.createElement('div');
+            badge.className = 'badge' + (item.live ? ' live' : '');
+            badge.style.animationDelay = (0.3 + i * 0.1) + 's';
+            badge.innerHTML = item.text; // значения числовые/экранированные ниже
+            host.appendChild(badge);
+        });
+    }
+
+    function renderJson(data) {
+        var text = JSON.stringify(data, null, 2);
+        if (text.length > 700) text = text.slice(0, 700) + '\n… (обрезано)';
+        document.getElementById('json').textContent = text;
+        document.getElementById('keysCount').textContent =
+            '(' + Object.keys(data).length + ' ключей; __width/__height появляются, если заданы width/height)';
+    }
+
+    function renderTiles(data, w, h) {
+        var host = document.getElementById('tiles');
+        host.innerHTML = '';
+        var tiles = Array.isArray(data.tiles) && data.tiles.length ? data.tiles : [
+            { label: 'данные', value: '__renderData' },
+            { label: 'ширина', value: '__width' },
+            { label: 'высота', value: '__height' }
+        ];
+        tiles.slice(0, 4).forEach(function (t, i) {
+            var tile = document.createElement('div');
+            tile.className = 'tile';
+            tile.style.animationDelay = (1 + i * 0.18) + 's';
+            var value = document.createElement('div');
+            value.className = 'value';
+            value.textContent = t.value == null ? '' : String(t.value);
+            var label = document.createElement('div');
+            label.className = 'label';
+            label.textContent = t.label == null ? '' : String(t.label);
+            tile.appendChild(value);
+            tile.appendChild(label);
+            host.appendChild(tile);
+        });
+    }
+
+    // Автозапуск с дефолтными данными (если открыт напрямую в браузере).
+    window.initTemplate(window.__renderData || {});
+</script>
+</body>
+</html>

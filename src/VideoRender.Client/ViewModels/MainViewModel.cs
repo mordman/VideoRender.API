@@ -63,6 +63,20 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty]
     private string _durationLabel = "10 сек";
 
+    /// <summary>Ширина видео (чётное, 16–4096); передаётся API и шаблону как __width.</summary>
+    [ObservableProperty]
+    private int _videoWidth = 1280;
+
+    /// <summary>Высота видео (чётное, 16–4096); передаётся API и шаблону как __height.</summary>
+    [ObservableProperty]
+    private int _videoHeight = 720;
+
+    [ObservableProperty]
+    private ObservableCollection<string> _qualityOptions = ["— по умолчанию —", "low", "medium", "high"];
+
+    [ObservableProperty]
+    private string? _selectedQuality = "— по умолчанию —";
+
     [ObservableProperty]
     private bool _isAsyncMode = true;
 
@@ -298,6 +312,20 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private bool CanRender() => SelectedTemplate is not null && !IsBusy;
 
+    /// <summary>Размеры видео: чётные, 16–4096 (требование yuv420p, как на сервере).</summary>
+    private bool ValidateVideoSize()
+    {
+        if (VideoWidth < 16 || VideoWidth > 4096 || VideoWidth % 2 != 0
+            || VideoHeight < 16 || VideoHeight > 4096 || VideoHeight % 2 != 0)
+        {
+            StatusText = "Размеры видео: чётные числа от 16 до 4096 (ширина и высота).";
+            return false;
+        }
+        return true;
+    }
+
+    private string? QualityOrNull => SelectedQuality is null || SelectedQuality.StartsWith("—") ? null : SelectedQuality;
+
     // ---------- Предпросмотр страницы (без рендеринга видео) ----------
 
     /// <summary>
@@ -308,6 +336,7 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     private async Task PreviewPageAsync()
     {
         if (SelectedTemplate is null) return;
+        if (!ValidateVideoSize()) return;
 
         try
         {
@@ -321,6 +350,9 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
                 TemplateName = SelectedTemplate.Name,
                 DurationSeconds = DurationSeconds,
                 AudioFileName = SelectedAudioTrack is null || SelectedAudioTrack.StartsWith("—") ? null : SelectedAudioTrack,
+                Width = VideoWidth,
+                Height = VideoHeight,
+                Quality = QualityOrNull,
                 DataJson = DataJson
             };
             PagePreviewHtml = await _api.GetRenderPageAsync(request);
@@ -339,10 +371,47 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand]
     private void ClosePagePreview() => PagePreviewHtml = null;
 
+    /// <summary>Скачивание ролика из журнала: кнопка ⬇ в строке списка.</summary>
+    [RelayCommand]
+    private async Task DownloadVideoAsync(VideoLogEntry? entry)
+    {
+        if (entry is null || string.IsNullOrWhiteSpace(entry.VideoUrl)) return;
+
+        try
+        {
+            IsBusy = true;
+            BusyText = "Скачивание видео…";
+            StatusText = "Скачивание ролика…";
+
+            using Stream content = await _api.DownloadVideoAsync(entry.VideoUrl);
+            string fileName = BuildVideoFileName(entry);
+            VideoSaveResult result = await VideoFileSaver.SaveAsync(fileName, content);
+            StatusText = result.Message ?? (result.Saved ? "Видео сохранено" : "Сохранение отменено");
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Ошибка скачивания: " + ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private static string BuildVideoFileName(VideoLogEntry entry)
+    {
+        string title = string.Join('_', entry.TemplateTitle.Split(
+            Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+        if (string.IsNullOrWhiteSpace(title)) title = "video";
+        string shortId = entry.JobId.Length >= 8 ? entry.JobId[..8] : entry.JobId;
+        return $"{title}_{shortId}.mp4";
+    }
+
     [RelayCommand(CanExecute = nameof(CanRender))]
     private async Task RenderAsync()
     {
         if (SelectedTemplate is null) return;
+        if (!ValidateVideoSize()) return;
 
         _renderCts?.Cancel();
         _renderCts?.Dispose();
@@ -354,6 +423,9 @@ public partial class MainViewModel : ObservableObject, IAsyncDisposable
             TemplateName = SelectedTemplate.Name,
             DurationSeconds = DurationSeconds,
             AudioFileName = SelectedAudioTrack is null || SelectedAudioTrack.StartsWith("—") ? null : SelectedAudioTrack,
+            Width = VideoWidth,
+            Height = VideoHeight,
+            Quality = QualityOrNull,
             DataJson = DataJson,
             WebhookUrl = string.IsNullOrWhiteSpace(WebhookUrl) ? null : WebhookUrl,
             WebhookSecret = string.IsNullOrWhiteSpace(WebhookSecret) ? null : WebhookSecret

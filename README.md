@@ -108,7 +108,7 @@ VideoRender.API/
     │   │   ├── WebhookNotifier.cs      # IWebhookNotifier: HMAC + retry
     │   │   └── WebhookSigner.cs        # HMAC-SHA256 утилита
     │   └── wwwroot/
-    │       ├── templates/          # 6 HTML-шаблонов + *.sample.json
+    │       ├── templates/          # 7 HTML-шаблонов + *.sample.json
     │       └── audio/              # тестовые аудиодорожки (генерируются в Docker)
     └── VideoRender.Client/         # .NET MAUI 10 (net10.0-android/ios/maccatalyst/windows)
         ├── Models/                 # зеркальные контракты API
@@ -269,6 +269,7 @@ window.initTemplate(data)  // data — JSON из запроса (data / DataJson
 | **stats_dashboard** | medium | Числа: анимированные счётчики KPI (easeOutCubic), дельты ▲/▼, прогресс-бары и столбчатая диаграмма с подсветкой максимума |
 | **text_showcase** | simple | Строки: каскадное появление заголовка по словам, абзац, цитата с автором, настраиваемый акцентный цвет |
 | **data_table** | advanced | Таблицы: универсальный рендер из `columns`/`rows`, каскад строк, мини-бары в числовых колонках, подсветка ТОП-строки и итоговая строка |
+| **render_data_demo** | medium | Демо контракта: чтение `window.__renderData`, адаптация под `__width`/`__height` (масштаб, ландшафт/портрет), панель полученных данных и код контракта |
 
 Примеры входных данных: `src/VideoRender.Api/wwwroot/templates/*.sample.json`
 (эндпоинт `GET /api/templates` отдаёт их в поле `sampleData`).
@@ -331,7 +332,7 @@ $env:TEMPLATES_PROVIDER="Postgres"; docker compose --profile postgres up -d
 
 ```json
 {
-  "count": 6,
+  "count": 7,
   "templates": [
     {
       "name": "new_year",
@@ -552,12 +553,20 @@ API сам примет свой вебхук и покажет его чере�
 - **Настройка задачи**: `Picker` шаблонов из `GET /api/templates` c автоподстановкой
   `sampleData` в JSON-редактор (моноширинный `Editor`) и дефолтной длительности;
   слайдер длительности, выбор аудиодорожки, поля Webhook URL / Secret.
+- **Размер и качество видео**: поля «Ширина» / «Высота» (по умолчанию 1280×720, чётные
+  16–4096; передаются в API и шаблону как `__width`/`__height`) и `Picker` качества
+  («— по умолчанию —» / `low` / `medium` / `high`). Применяются и к рендерингу видео,
+  и к предпросмотру страницы; некорректные размеры подсвечиваются в статусе до отправки.
 - **Режимы**: *Синхронный* (один HTTP-запрос) или *Асинхронный (SignalR)* —
   во втором клиент подписывается через `SubscribeToJob(jobId)` и обновляет
   `ProgressBar` и статус этапа в реальном времени, без поллинга
   (поллинг `/api/render/status` остаётся fallback'ом).
 - **Просмотр**: `MediaElement` автоматически играет `videoUrl`; кнопки «Открыть в браузере»
   и «Копировать ссылку»; журнал последних 30 сгенерированных роликов.
+- **Скачивание**: кнопка ⬇ в строке журнала сохраняет ролик на устройство
+  (`VideoFileSaver`, без внешних зависимостей): Windows — диалог «Сохранить как»,
+  Android — `Movies/VideoRender` через MediaStore (на API 24–28 — каталог приложения),
+  iOS / MacCatalyst — системный диалог «Файлы».
 - **Предпросмотр страницы**: кнопка «📄 Страница» запрашивает `POST /api/render/page`
   и показывает HTML-страницу (основу видео) во WebView — без рендеринга; закрывается кнопкой «✕».
 

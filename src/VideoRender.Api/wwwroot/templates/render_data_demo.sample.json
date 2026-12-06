@@ -1,0 +1,11 @@
+{
+  "title": "Адаптивный рендер",
+  "subtitle": "Демонстрация window.__renderData, __width и __height",
+  "accent": "#22d3ee",
+  "tiles": [
+    { "label": "данные", "value": "__renderData" },
+    { "label": "ширина", "value": "__width" },
+    { "label": "высота", "value": "__height" }
+  ],
+  "footnote": "Передайте width/height в POST /api/render/sync или /api/render/page — шаблон перестроится"
+}
