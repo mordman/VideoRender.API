@@ -629,4 +629,4 @@ dotnet build -t:Run -f net10.0-android src/VideoRender.Client   # Android
 
 ## Лицензия
 
-MIT © mordman
+Apache 2.0 © [Morozov Dmitry](LICENSE)
